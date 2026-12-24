@@ -1,6 +1,6 @@
 # 接下來要實作的事
 
-> 更新：2026-11-25　｜　目前網頁 build 24，原生 NATIVE_VERSION 6（`version.json` 的 minNative 6）
+> 更新：2026-12-25　｜　目前網頁 build 25，原生 NATIVE_VERSION 6（`version.json` 的 minNative 6）
 > 先讀 `CLAUDE.md`（架構、發佈規則、測試方法）。設計理由與研究依據在 `PLAN.md` 第 8 節。
 
 ## 目前狀態
@@ -67,3 +67,5 @@
   - 🙋 使用者要做：①到 TMDB 申請 API（https://www.themoviedb.org/settings/api）②Supabase → Edge Functions 建 `tmdb` 函式（貼 `sync/tmdb-function.ts`）、關掉 Verify JWT、Secrets 加 `TMDB_KEY` ③SQL Editor 執行 `sync/party-v5.sql`。沒建函式時搜尋會顯示設定說明，仍然可以手動輸入片名。
   - 已知取捨：TMDB 的資料（片名、海報）只在搜尋和記錄當下抓一次，存在事件裡，之後 TMDB 改了不會更新；影集只到「季」，同一季每一集分開記也只有第一篇給分；一起看的片一次拉最新 100 筆，片單最多 100 部；只打分數的「一起看」也會揭曉（因為對方可能也只打分數）。
   - **下一步：記帳**（PLAN 11 的最後一步），或先處理使用者用影劇的回饋。
+
+- **build 25 啟動更順（2026-12-25）**：流程見 `CLAUDE.md` 的「啟動流程」。`styles.xml` 加了 `windowSplashScreenBackground`（Android 12 以上系統開場畫面的底色），沒有改 `NATIVE_VERSION`，下次重新建置 App 才會生效，**還沒實機看過**。

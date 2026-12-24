@@ -24,6 +24,7 @@
 - 慶祝動畫：`celebrations` 佇列 + `showNextCelebration()`（徽章 `badge`、升級 `level`、打倒 Boss `boss`、季節 Boss `sboss`、寶箱 `chest`、Health Connect `health`、共同 Boss `party`）。每台裝置「看過了沒」記在 localStorage（`goal.levelSeen`、`goal.bossSeen`…），第一次看到的東西只記錄不播放。
 - 每日任務、每週目標、Boss 打倒獎勵都是在 `compute()` 裡加到當天的 bonus。
 - 主要常數在檔案開頭：`DEFAULT_HABITS`、`DIFF`、`QUEST_POOL`、`WEEK_GOALS`、`BOSS`、`ACH`（徽章，`v: s => ...` 從 `compute()` 的結果取值，`legend: true` 是傳說級）。
+- **啟動流程（build 25）**：`#splash` 蓋著時跑 `bootLocal()`（只放本機就有、很快的東西，最多等 `BOOT.max`），畫一次完整畫面後 `reveal()`；要等網路或比較慢的一律放在 `reveal()` 之後。`booting` 時慶祝動畫先排隊。背景更新用 `render(QUIET)`（HTML 沒變就不重畫），使用者操作後用 `render()`。字體的 `<link>` 是 `media=print` 載好才套用，不要改回會擋畫面的寫法。
 - Android 橋接：`IS_NATIVE`、`nat(method, opts)` 呼叫 `GoalWidgetPlugin.java`；小工具資料由 `pushWidget()` 送出，小工具的打卡由 `drainWidgetQueue()` 收回。
 - **鎖手機（build 9）**：原生端 `GuardState.java` 是規則的來源（專注、宵禁、分心 App 放行、守護服務開著的時段），事件走 GoalStore 佇列並直接上傳雲端；網頁用 `pushGuard()` 送設定（`state.settings.guard`，`validGuard()`）、`refreshGuard()` 讀狀態（`guard` 物件，不進 `state`）。習慣的 `log`（`manual` / `focus` / `both`）決定能不能用按的：`logMode(h) === 'focus'` 的習慣在 `logHabit()`、`normalize()`、小工具都會被擋，只有 `focus` 事件能記。懲罰算法 `focusPenalty()`，緊急解鎖的事件 `locked()` 不能刪。
 - **日記（build 22）**：標題和內文用日記密碼加密（`jSeal()` / `jDecrypt()`），網頁其他地方只能用明文的 `day` / `words` / `mood` / `tags`，不要把內文放進事件的其他欄位或 `partyDayRows()`。金鑰 `state.jkey` 在 `goal_meta` 同步、合併用 `pickJkey()`（不看 `metaAt`）；這台裝置的金鑰在 IndexedDB。寫日記畫面 `.jwv` 放在 `#view` 外面，`render()` 不會打斷輸入。每日任務加新任務要給 `since`（`questsFor()` 用雜湊挑任務，池子變大會改到以前的日子、讓寶箱失效）。
