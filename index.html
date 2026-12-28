@@ -87,6 +87,7 @@ button{cursor:pointer}
 .tab .ti{font-size:17px}
 .tab span{white-space:nowrap}
 @media (min-width:721px) and (max-width:1020px){.tab{padding:10px 9px 12px;font-size:16px;gap:5px}}
+@media (min-width:721px) and (max-width:900px){.tab{padding:10px 8px 12px}.tab .ti{display:none}}   /* 10 個分頁：窄視窗只留文字 */
 .tab-me,.subtabs{display:none}
 .subtabs{background:rgba(0,0,0,.24);border-radius:12px;padding:4px;gap:4px;margin:0 0 16px}
 .subtabs button{flex:1;background:none;border:0;border-radius:9px;padding:8px 6px;color:var(--chalk-dim);font-size:15px;font-weight:700;white-space:nowrap}
@@ -106,7 +107,7 @@ main{padding-bottom:60px}
 .grid2{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:22px;align-items:start}
 .grid2>div>.panel:last-child{margin-bottom:0}
 .grid2+.panel{margin-top:22px}
-@media (max-width:960px){.grid2{grid-template-columns:1fr}.grid2>div>.panel:last-child{margin-bottom:22px}}
+@media (max-width:960px){.grid2{grid-template-columns:1fr;gap:0}.grid2>div>.panel:last-child{margin-bottom:22px}.grid2+.panel{margin-top:0}}   /* 一欄時間距只靠面板自己的 margin，不要加倍 */
 
 /* ---------- habits ---------- */
 .habits{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:10px}
@@ -193,12 +194,12 @@ textarea.in{min-height:140px;resize:vertical;font-family:ui-monospace,Consolas,m
 details.fmini>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 details.fmini>summary::-webkit-details-marker{display:none}
 details.fmini>summary h2{margin:0}
-details.fmini>summary .sumline{margin:0;flex:1}
+details.fmini>summary .sumline{margin:0;flex:1;border:0;padding:0}
 details.fmini>summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--brass);border-bottom:2px solid var(--brass);transform:rotate(45deg);margin:0 4px 4px auto;transition:transform .2s}
 details.fmini[open]>summary::after{transform:rotate(225deg);margin-bottom:-4px}
 details.fmini[open]>summary{margin-bottom:12px}
 @media (max-width:960px){
-  .tgrid{display:flex;flex-direction:column;align-items:stretch}
+  .tgrid{display:flex;flex-direction:column;align-items:stretch;gap:0}
   .tgrid>div{display:contents}
   .tgrid .slot{order:var(--o)}
   .tgrid>div>.slot:last-child>*{margin-bottom:22px}
@@ -718,6 +719,54 @@ textarea.in.jwb{font-family:var(--ff-zh);font-size:17px;line-height:1.75;min-hei
   .cpt b{font-size:19px}
 }
 
+/* ---------- 記生活、記帳（build 27） ---------- */
+.lifes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
+.life{background:var(--felt-hi);border:0;border-top:4px solid var(--c);border-radius:12px;padding:10px 6px;color:var(--chalk);display:grid;justify-items:center;align-content:start;gap:2px;box-shadow:0 3px 0 var(--felt-deep);transition:transform .08s,background .15s}
+.life:hover{background:var(--felt-hi2)}
+.life:active{transform:translateY(2px)}
+.life .li{font-size:26px;line-height:1.2}
+.life b{font-size:16px}
+.life small{font-size:14px;color:var(--brass-hi);line-height:1.3}
+.life.done{background:color-mix(in srgb,var(--c) 26%,var(--felt-deep))}
+.life.done small{color:var(--chalk)}
+.lifel{margin:12px 0 0;font-size:14.5px;color:var(--chalk-dim);display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.lifel .mini{margin:0}
+.tagsd{margin-top:14px}
+.tagsd summary{cursor:pointer;color:var(--chalk-dim);font-size:14.5px;padding:4px 0}
+.tagsd .chips{margin-top:8px}
+.spamt{display:flex;align-items:baseline;justify-content:center;gap:8px;border-bottom:2px solid var(--chalk-faint);padding:6px 0;color:var(--chalk-dim)}
+.spamt:focus-within{border-color:var(--brass)}
+.spamt input{width:min(280px,65vw);background:none;border:0;outline:none;color:var(--brass-hi);font-size:52px;line-height:1.15;font-weight:700}
+.spamt input::placeholder{color:var(--chalk-faint)}
+.spcats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.spcats button{background:var(--felt-hi);border:2px solid transparent;border-radius:12px;color:var(--chalk);font-size:14.5px;padding:9px 2px;display:grid;justify-items:center;gap:2px}
+.spcats button:hover{background:var(--felt-hi2)}
+.spcats button span{font-size:24px;line-height:1.2}
+.spcats .on{border-color:var(--brass)}
+.sp .jwf{align-items:center}
+.sp .jwf .mini{font-size:14.5px;padding:6px 12px;color:var(--chalk)}
+.sptotal .num{display:block;font-size:42px;line-height:1.1;color:var(--brass-hi)}
+.sptotal small{color:var(--chalk-dim);font-size:14px}
+.spcat{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:2px}
+.spcat button{width:100%;background:none;border:0;border-radius:8px;color:var(--chalk);display:grid;grid-template-columns:104px minmax(30px,1fr) auto 38px;gap:10px;align-items:center;padding:8px 6px;text-align:left;font-size:15px}
+.spcat button:hover,.spcat button[aria-pressed="true"]{background:rgba(0,0,0,.24)}
+.spcat .n{white-space:nowrap}
+.spcat .b{height:10px;border-radius:0 5px 5px 0}
+.spcat .b i{display:block;height:100%;min-width:3px;border-radius:0 5px 5px 0;background:var(--brass)}
+.spcat .p{color:var(--chalk-dim);text-align:right}
+.spbh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.spbh b{font-size:24px;color:var(--brass-hi)}
+.spbar{position:relative;height:14px;border-radius:7px;background:rgba(0,0,0,.28);margin-top:8px}
+.spbar i{display:block;height:100%;border-radius:7px;background:var(--health)}
+.spbar.fast i{background:var(--life)}
+.spbar.over i{background:var(--code)}
+.spbar em{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:var(--chalk)}
+.log.splog li{grid-template-columns:30px minmax(0,1fr) auto 36px}
+.spe{background:none;border:0;padding:4px 0;color:var(--chalk);text-align:left;display:block;min-width:0;overflow-wrap:anywhere}
+.spe b{display:block;font-weight:400}
+.spe small{display:block;color:var(--chalk-dim);font-size:13.5px}
+.wh .jact{margin-left:auto;display:flex;gap:4px;align-items:center}
+
 /* ---------- 影劇心得（build 24） ---------- */
 .went{display:flex;gap:12px;align-items:flex-start}
 .wpo{flex:none;width:46px;height:69px;border-radius:6px;object-fit:cover;background:rgba(0,0,0,.3);display:grid;place-items:center;font-size:22px}
@@ -899,6 +948,13 @@ code.k{font-family:ui-monospace,Consolas,monospace;font-size:13.5px;background:r
   .badge b{font-size:15px}
   .badge p{font-size:12.5px}
 }
+/* 觸控：小按鈕看起來一樣大，但可以按到的範圍放大 */
+@media (pointer:coarse){
+  .mini,.btn-x{position:relative}
+  .mini::after,.btn-x::after{content:"";position:absolute;inset:-8px -5px}
+  .mini{font-size:14px;padding:3px 9px}
+}
+@media (max-width:720px){.quests:has(.stamp)>.hint{padding-right:120px}#cform .row>.grow{flex-basis:100%}#cform .row>.field:not(.grow){flex:1}}
 /* ---------- celebrations: overlay ---------- */
 #overlay{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:24px;overflow:hidden;
   background:radial-gradient(ellipse 80% 70% at 50% 45%,rgba(20,48,40,.86),rgba(4,14,11,.94));-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
@@ -1050,12 +1106,12 @@ if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw
    ========================================================= */
 /* 版本號：每次修改這個檔案都要 +1，並同步更新 version.json 的 build。
    Android App 會比對這個數字，有新版就自動下載。 */
-const APP_BUILD = 26;
+const APP_BUILD = 27;
 const LS_KEY = 'goal.v1';
 const TAB_KEY = 'goal.tab';
 /* 手機底部只放 5 個分頁：日記、影劇、徽章牆、紀錄、設定收進「我的」，頁面上方有子分頁 */
 const SKILL_SEEN = 'goal.skillSeen', SBOSS_SEEN = 'goal.sbossSeen';
-const ME_TABS = ['journal', 'watch', 'badges', 'history', 'settings'], ME_KEY = 'goal.meTab';
+const ME_TABS = ['journal', 'watch', 'spend', 'badges', 'history', 'settings'], ME_KEY = 'goal.meTab';
 const meTab = () => { const t = lsGet(ME_KEY); return ME_TABS.includes(t) ? t : 'badges'; };
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1082,6 +1138,11 @@ const MOODS = [null, ['😣', '很糟'], ['😕', '不太好'], ['😐', '普通
 const JTAGS = ['工作', '研究', '約會', '家人', '朋友', '運動', '練琴', '下棋', '電影', '美食', '旅行', '休息'];
 /* 影劇心得（build 24）：獎勵給「寫心得」不給「看片」。心得滿 min 字給分；每部電影、影集的每一季只給一次，一天最多 daily 部；不算「有紀錄」 */
 const WATCH = { min: 30, xp: 10, coins: 6, daily: 3, maxLen: 3000, titleLen: 100, more: 30, pull: 100, list: 100 };
+
+/* 記帳：每個日期第一筆給一點固定的分，跟花多少無關（不然變成獎勵花錢）；記「今天沒花錢」一樣給。budgetDays：要記滿幾天，那個月的預算才算守住 */
+const EXPENSE = { xp: 4, coins: 3, max: 1e7, noteLen: 60, more: 14, budgetDays: 20 };
+const ECATS = { food: ['🍱', '餐飲'], drink: ['🧋', '飲料點心'], move: ['🚌', '交通'], shop: ['🛍️', '購物'], fun: ['🎮', '娛樂'], daily: ['🧻', '生活用品'],
+  home: ['🏠', '居住帳單'], health: ['💊', '醫療健康'], learn: ['📚', '學習'], date: ['💞', '約會'], other: ['📦', '其他'] };
 
 const DEFAULT_HABITS = [
   { id: 'exercise', name: '運動',            icon: '🏃', cat: 'health',   xp: 15, coins: 10, dailyMax: 2 },
@@ -1406,6 +1467,11 @@ const ACH = [
   { id:'w_rev30',    cat:'hobby', icon:'✍️', name:'影評人',     desc:'寫 30 篇影劇心得',                  goal:30,  coins:250, v:s=>s.watch.reviews },
   { id:'w_100',      cat:'hobby', icon:'🎞️', name:'百部片單',   desc:'記錄 100 部不同的電影或影集',       goal:100, coins:500, v:s=>s.watch.titles, legend:true },
   { id:'w_with10',   cat:'hobby', icon:'🛋️', name:'一起看的片', desc:'和另一半一起看 10 部',              goal:10,  coins:120, v:s=>s.watch.with },
+  // 記帳（build 27）
+  { id:'e_first',    cat:'life', icon:'🧾', name:'第一張發票', desc:'記下第一筆帳',                      goal:1,   coins:20,  v:s=>s.expense.days },
+  { id:'e_7',        cat:'life', icon:'📒', name:'帳本一週',   desc:'連續 7 天都有記帳（沒花錢也算）',  goal:7,   coins:60,  v:s=>s.expense.best },
+  { id:'e_100',      cat:'life', icon:'🏦', name:'心裡有數',   desc:'累計 100 天有記帳',                 goal:100, coins:300, v:s=>s.expense.days },
+  { id:'e_budget',   cat:'life', icon:'🎯', name:'守住預算',   desc:`一整個月沒超過預算（那個月記滿 ${EXPENSE.budgetDays} 天）`, goal:1, coins:150, v:s=>s.expense.budgetKept },
 ];
 const ACH_BY_ID = Object.fromEntries(ACH.map(a => [a.id, a]));
 
@@ -1479,8 +1545,8 @@ function save() {
 /* ---------- ledger: everything derived from events ---------- */
 function probKey(p) { return p.slug || (p.id != null ? 'lc-' + p.id : p.title); }
 /* ---------- 各領域等級（只看紀錄的 XP，不給額外獎勵；每日任務、Boss 等加成不算） ---------- */
-const skillKey = (e, cat) => e.type === 'journal' ? 'journal' : e.type === 'watch' ? 'watch' : cat === 'hobby' && e.habit ? 'h:' + e.habit : cat;
-const SKILL_EXTRA = { journal: { name: '日記', icon: '📔', color: 'var(--life)' }, watch: { name: '影劇', icon: '🎬', color: 'var(--hobby)' } };   // 不是分類也不是習慣的能力
+const skillKey = (e, cat) => e.type === 'journal' ? 'journal' : e.type === 'watch' ? 'watch' : e.type === 'expense' ? 'expense' : cat === 'hobby' && e.habit ? 'h:' + e.habit : cat;
+const SKILL_EXTRA = { journal: { name: '日記', icon: '📔', color: 'var(--life)' }, watch: { name: '影劇', icon: '🎬', color: 'var(--hobby)' }, expense: { name: '理財', icon: '💰', color: 'var(--life)' } };   // 不是分類也不是習慣的能力
 function skillLevel(xp) {   // 比總等級快一倍：Lv2 要 60、之後每級多 20
   let L = 1, rem = xp;
   while (rem >= 40 + 20 * L) { rem -= 40 + 20 * L; L++; }
@@ -1496,6 +1562,7 @@ const SKILL_TITLES = {
   hobby:    ['剛入門', '上手了', '熟練', '進階', '高手', '職人', '大師', '傳奇'],
   journal:  ['寫下第一頁', '日記新手', '記錄者', '自我觀察者', '文字工匠', '生活作家', '回憶收藏家', '人生史官'],
   watch:    ['第一張票根', '電影新手', '追劇族', '影迷', '影評人', '片單策展人', '電影學者', '影史守護者'],
+  expense:  ['打開錢包', '記帳新手', '知道錢去哪', '預算規劃者', '精打細算', '理財好手', '財務長', '財務自由之路'],
 };
 const skillTitle = (key, L) => { const t = SKILL_TITLES[key] || SKILL_TITLES[key.startsWith('h:') ? 'hobby' : 'life'] || SKILL_TITLES.hobby; return t[Math.min(t.length - 1, Math.floor((L - 1) / 3))]; };
 function skillList(S) {
@@ -1564,6 +1631,7 @@ function compute() {
   const jScored = {}, jStat = { n: 0, words: 0 };   // 日記：日記的日期 → 拿到獎勵的那一篇
   const cpDone = new Set(), cp = { share: 0, reply: 0, answer: 0 };   // 情侶隊：每種一天一次
   const wScored = {}, wTitles = new Set(), wWith = new Set(), wStat = { n: 0, reviews: 0, words: 0 };   // 影劇：watchKey → 拿到獎勵的那一筆
+  const eScored = {}, eMonths = {};   // 記帳：花費的日期 → 拿到獎勵的那一筆；月份 → 總額
   for (const e of evs) {
     const dk = dayKey(e.ts), hit = { ms: tms(e.ts), day: dk };
     const d = days[dk] ||= emptyDay();
@@ -1669,6 +1737,9 @@ function compute() {
       else if (wScored[k]) r.tag = '這部已經拿過心得獎勵，只記錄';
       else if ((d.watchXp || 0) >= WATCH.daily) r.tag = `這天已經有 ${WATCH.daily} 部拿過獎勵，只記錄`;
       else { d.watchXp = (d.watchXp || 0) + 1; wScored[k] = e.id; wStat.reviews++; r = { xp: WATCH.xp, coins: WATCH.coins, tag: '' }; cat = 'hobby'; }
+    } else if (e.type === 'expense') {         // 記帳：每個日期第一筆給固定的分（補記只有昨天算）；跟金額無關，不算「有紀錄」
+      const mk = e.day.slice(0, 7); eMonths[mk] = (eMonths[mk] || 0) + e.amount;
+      if (!eScored[e.day] && (e.day === dk || e.day === addDays(dk, -1))) { eScored[e.day] = e.id; r = { xp: EXPENSE.xp, coins: EXPENSE.coins, tag: '' }; cat = 'life'; }
     } else if (e.type === 'gate') {            // 分心 App：放行只記錄（加買的扣代幣）；選「算了」給一點代幣
       if (e.skipped) { const c = d.skips = (d.skips || 0) + 1; fo.skips++;
         r = c > FOCUS.skipMax ? { xp: 0, coins: 0, tag: '今天的「算了」獎勵已領完，只記錄' } : { xp: 0, coins: FOCUS.skipCoins, tag: `+${FOCUS.skipCoins} 代幣` }; }
@@ -1798,12 +1869,19 @@ function compute() {
     bosses, bossKills, bestClean, bossComebacks, crits: critIds.size, saved,
     skills: skillXp, owned, chests, comeback: cb, seasons, seasonsDone, sboss, sbossKills,
     couple: cp,
+    expense: expenseStats(eScored, eMonths),
     watch: { ...wStat, titles: wTitles.size, with: wWith.size, scoredBy: wScored },
     journal: { ...jStat, scored: new Set(Object.keys(jScored)), scoredBy: jScored, best: longestRun(new Set(Object.keys(jScored))), run: currentRun(new Set(Object.keys(jScored))) },
     chestsOpened: Object.keys(chests).length, chestLegend: Object.values(chests).filter(c => c.tier.id === 'legend').length,
     habit: id => habitCount[id] || 0,
     habitStreak: id => longestRun(keysWhere(d => (d.habits[id] || 0) > 0)),
   };
+}
+function expenseStats(scored, months) {
+  const keys = new Set(Object.keys(scored)), B = state.settings.budget || 0, cur = todayKey().slice(0, 7), nd = {};
+  for (const k of keys) nd[k.slice(0, 7)] = (nd[k.slice(0, 7)] || 0) + 1;
+  return { days: keys.size, scored: keys, months, run: currentRun(keys), best: longestRun(keys),
+    budgetKept: B ? Object.keys(nd).filter(m => m < cur && nd[m] >= EXPENSE.budgetDays && (months[m] || 0) <= B).length : 0 };
 }
 function settleContracts(evs, hits, tk) {
   const out = [], verdicts = {};
@@ -1946,6 +2024,7 @@ function eventTitle(e) {
   if (e.type === 'journal') return `${e.day === dayKey(e.ts) ? '' : `補寫${dayLabel(e.day)}的`}日記・${fmt(e.words || 0)} 字`;
   if (e.type === 'couple') return COUPLE_ACTS[e.act]?.[1] || '情侶隊';
   if (e.type === 'watch') return `${e.media === 'tv' ? '追劇' : '看電影'}：${e.title}${watchPart(e)}${e.rating ? `（${e.rating / 2} 顆星）` : ''}`;
+  if (e.type === 'expense') return e.amount ? `${ECATS[e.cat][1]} NT$${fmt(e.amount)}` : `${e.day === dayKey(e.ts) ? '今天' : dayLabel(e.day)}沒花錢`;
   return e.title || '紀錄';
 }
 function eventIcon(e) {
@@ -1969,6 +2048,7 @@ function eventIcon(e) {
   if (e.type === 'journal') return MOODS[e.mood]?.[0] || '📔';
   if (e.type === 'couple') return COUPLE_ACTS[e.act]?.[0] || '💞';
   if (e.type === 'watch') return e.media === 'tv' ? '📺' : '🎬';
+  if (e.type === 'expense') return e.amount ? ECATS[e.cat][0] : '🍃';
   return e.icon || '⭐';
 }
 /* ---------- 資料檢查 ----------
@@ -2023,6 +2103,9 @@ function validEvent(e) {
       if (e.review != null && !(typeof e.review === 'string' && e.review && e.review.length <= WATCH.maxLen)) return null;
       return Number.isInteger(e.words) && e.words >= 0 && e.words <= 20000 && (e.with == null || (e.with === true && e.tmdb != null)) && (e.editedAt == null || isoOk(e.editedAt)) ? e : null;
     }
+    // 記帳只由網頁自己產生（normalize 不接受）；amount 0 = 那天沒花錢（沒有分類）
+    case 'expense': return dayOk(e.day) && Number.isInteger(e.amount) && e.amount >= 0 && e.amount <= EXPENSE.max && (e.amount ? typeof e.cat === 'string' && Object.hasOwn(ECATS, e.cat) : e.cat == null)
+      && (e.note == null || (typeof e.note === 'string' && e.note !== '' && cut(e.note, EXPENSE.noteLen) === e.note)) && (e.editedAt == null || isoOk(e.editedAt)) ? e : null;
     // 寶箱、外觀只由網頁自己產生（normalize 不接受），這裡只檢查格式
     case 'chest_open': return dayOk(e.day) ? e : null;
     case 'cosmetic_buy': return COSMETIC_BY_ID[e.cosmetic] && Number.isInteger(e.cost) && e.cost >= 0 && e.cost <= 1e4 ? e : null;
@@ -2109,6 +2192,7 @@ function validSettings(o) {
   if (o.partyShare === 'basic' || o.partyShare === 'xp') out.partyShare = o.partyShare;
   if (typeof o.coupleMood === 'boolean') out.coupleMood = o.coupleMood;
   if (typeof o.theme === 'string' && COSMETIC_BY_ID[o.theme]) out.theme = o.theme;
+  if (Number.isInteger(o.budget) && o.budget >= 0 && o.budget <= EXPENSE.max) out.budget = o.budget;   // 每月預算，0 = 沒設定
   if (o.guard && typeof o.guard === 'object') out.guard = validGuard(o.guard);
   return out;
 }
@@ -2350,6 +2434,7 @@ const TABS = [
   { id: 'problems', name: '題單',   icon: '📋' },
   { id: 'journal',  name: '日記',   icon: '📔' },
   { id: 'watch',    name: '影劇',   icon: '🎬' },
+  { id: 'spend',    name: '記帳',   icon: '💰' },
   { id: 'badges',   name: '徽章牆', icon: '🏅' },
   { id: 'shop',     name: '商店',   icon: '🎟️' },
   { id: 'history',  name: '紀錄',   icon: '📒' },
@@ -2368,7 +2453,7 @@ function render(mode) {
   applyTheme(S); renderHeader(S); renderTabs();
   const v = $('#view');
   try {
-  const html = tab === 'today' ? viewToday(S) : tab === 'badges' ? viewBadges(S) : tab === 'shop' ? viewShop(S) : tab === 'journal' ? viewJournal(S) : tab === 'watch' ? viewWatch(S)
+  const html = tab === 'today' ? viewToday(S) : tab === 'badges' ? viewBadges(S) : tab === 'shop' ? viewShop(S) : tab === 'journal' ? viewJournal(S) : tab === 'watch' ? viewWatch(S) : tab === 'spend' ? viewSpend(S)
               : tab === 'history' ? viewHistory(S) : tab === 'problems' ? viewProblems(S) : tab === 'boss' ? viewBoss(S) : viewSettings(S);
   if (mode !== QUIET || html !== shownHTML || tab !== shownTab) {
   v.innerHTML = html; shownHTML = html; shownTab = tab;
@@ -2461,12 +2546,12 @@ function viewToday(S) {
   const review = guard.review ? reviewPanel(S, tk) : '';
   const ci = contractInfo(S, tk), contract = contractPanel(S, tk);
   const focusLive = IS_NATIVE && !!guard.status?.session, focus = focusPanel(S, tk);
-  /* 手機上是一欄，用 --o 決定順序：打卡 → 日記 → 專注 → 任務 → 契約 → 今天的紀錄 → 解題 → 隊伍 → 熱力圖 → 徽章 */
+  /* 手機上是一欄，用 --o 決定順序：記生活 → 打卡 → 專注 → 任務 → 契約 → 今天的紀錄 → 解題 → 隊伍 → 熱力圖 → 徽章 */
   const rqDue = reviewQueue().filter(x => x.late >= 0).length;
   const slot = (o, html) => html ? `<div class="slot" style="--o:${o}">${html}</div>` : '';
   return `${notes ? `<div class="notes">${notes}</div>` : ''}${review}${focusLive ? focus : ''}${ci.showForm ? contract : ''}<div class="grid2 tgrid"><div>
+    ${slot(0, lifePanel(S, tk))}
     ${slot(1, `<section class="panel"><h2>今天做了什麼？</h2><p class="hint">點一下記一次，圓點是今天的次數和上限。🔒 的任務只能用鎖機專注記錄。</p><div class="habits">${habits}</div></section>`)}
-    ${slot(2, journalPanel(S, tk))}
     ${slot(2, couplePanel(S, tk))}
     ${focusLive ? '' : slot(IS_NATIVE ? 2 : 8, focus)}
     ${slot(6, `<section class="panel"><h2>記錄解題</h2><p class="hint">用 AI 判題會自動入帳；這裡是手動補登。${rqDue ? `<br>🔁 今天有 <b class="num">${rqDue}</b> 題該複習 <button class="mini" data-tab="problems">看是哪幾題</button>` : ''}</p>
@@ -2476,7 +2561,7 @@ function viewToday(S) {
         <div class="row" style="margin-top:12px;justify-content:space-between">
           <div class="seg" role="radiogroup" aria-label="難度">${Object.entries(DIFF).map(([k, d], i) => `<label style="--dc:${d.color}"><input type="radio" name="diff" value="${k}" ${i === 1 ? 'checked' : ''}><span>${d.name}</span></label>`).join('')}</div>
           <button class="btn btn-brass" type="submit">記錄解題</button></div>
-        <fieldset class="chips"><legend>主題（可選，用來解鎖主題徽章）</legend>${COMMON_TAGS.map(([k, n]) => `<label><input type="checkbox" name="tags" value="${k}"><span>${n}</span></label>`).join('')}</fieldset>
+        <details class="tagsd"><summary>加主題（可選，用來解鎖主題徽章）</summary><fieldset class="chips"><legend class="sr">主題</legend>${COMMON_TAGS.map(([k, n]) => `<label><input type="checkbox" name="tags" value="${k}"><span>${n}</span></label>`).join('')}</fieldset></details>
       </form></section>`)}
     ${slot(9, `<section class="panel"><h2>最近 20 週</h2>${heatmap(S)}
       <div class="stats"><div class="stat"><span class="num">${S.lcUnique}</span><small>解過的題目</small></div>
@@ -3283,6 +3368,7 @@ function monthRecap(S, mk) {
   for (const e of js) if (e.mood) mc[e.mood] = (mc[e.mood] || 0) + 1;
   o.journal = js.length; o.mood = Number(Object.entries(mc).sort((a, b) => b[1] - a[1])[0]?.[0]) || 0;
   o.watch = new Set(state.events.filter(e => e.type === 'watch' && e.day.startsWith(mk)).map(watchTitleKey)).size;
+  o.spent = S.expense.months[mk] || 0; o.spendDays = [...S.expense.scored].filter(k => k.startsWith(mk)).length;
   const top = Object.entries(o.habits).sort((a, b) => b[1] - a[1])[0]; o.topHabit = top ? { h: state.habits.find(h => h.id === top[0]), n: top[1] } : null;
   return o;
 }
@@ -3294,7 +3380,7 @@ function recapPanel(S) {
       <div class="seg zh" role="radiogroup" aria-label="哪個月">${['這個月', '上個月'].map((n, i) => `<label style="--dc:var(--chalk)"><input type="radio" name="recapm" value="${i}" ${recapOffset === i ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div></div>
     ${o.active ? `<div class="stats rstats">${stat(fmt(o.xp), 'XP')}${stat(o.active, '有紀錄的天數')}${stat(o.bestRun, '最長連續')}${stat(o.newLc, '新解的題')}${stat(o.quests, '任務全清的天')}${stat(o.badges.length, '新徽章')}</div>
     ${tot ? `<div class="wbar">${used.map(([c, m]) => `<i style="width:${o.catXp[c] / tot * 100}%;background:${m.color}" title="${m.name}"></i>`).join('')}</div>` : ''}
-    <p class="hint" style="margin:10px 0 0">${o.topHabit?.h ? `最常做：${esc(o.topHabit.h.icon)} ${esc(o.topHabit.h.name)} ${o.topHabit.n} 次。` : ''}${o.journal ? `寫了 ${o.journal} 篇日記${o.mood ? `，最常的心情是 ${MOODS[o.mood][0]}` : ''}。` : ''}${o.watch ? `看了 ${o.watch} 部片。` : ''}${o.badges.length ? `拿到 ${o.badges.slice(0, 6).map(a => esc(a.icon)).join('')}${o.badges.length > 6 ? '…' : ''}` : ''}</p>
+    <p class="hint" style="margin:10px 0 0">${o.topHabit?.h ? `最常做：${esc(o.topHabit.h.icon)} ${esc(o.topHabit.h.name)} ${o.topHabit.n} 次。` : ''}${o.journal ? `寫了 ${o.journal} 篇日記${o.mood ? `，最常的心情是 ${MOODS[o.mood][0]}` : ''}。` : ''}${o.watch ? `看了 ${o.watch} 部片。` : ''}${o.spendDays ? `記了 ${o.spendDays} 天帳，花了 NT$${fmt(o.spent)}。` : ''}${o.badges.length ? `拿到 ${o.badges.slice(0, 6).map(a => esc(a.icon)).join('')}${o.badges.length > 6 ? '…' : ''}` : ''}</p>
     <div class="btns" style="margin-top:12px"><button class="btn btn-brass" data-act="recapimg">做成圖片</button></div>` : '<p class="empty">這個月還沒有紀錄。</p>'}</section>`;
 }
 async function recapImage() {
@@ -4173,21 +4259,19 @@ async function jSave(f) {
     else if (wantShare === false && party.shared.has(id)) cpUnshare(id, null, true);
   });
 }
-/* ---------- 「今天」頁的日記面板 ---------- */
-function journalPanel(S, tk) {
-  const mine = state.events.filter(e => e.type === 'journal'), todays = mine.filter(e => e.day === tk), y = addDays(tk, -1);
-  const reward = `每天第一篇 ${JOURNAL.min} 字以上 +${JOURNAL.xp} XP、+${JOURNAL.coins} 代幣，寫滿 ${JOURNAL.long} 字再 +${JOURNAL.longXp} XP。`;
-  if (!state.jkey) return `<section class="panel"><h2>日記</h2><p class="hint">${reward}內容會用你自己的日記密碼加密後才上傳。</p>
-    <div class="btns"><button class="btn btn-brass" data-act="jwrite">開始寫日記</button></div></section>`;
-  const back = !mine.some(e => e.day === y) && !S.journal.scored.has(y) ? `<button class="btn btn-ghost" data-act="jwrite" data-day="${y}">補寫昨天</button>` : '';
-  if (todays.length) {
-    const last = todays[todays.length - 1], m = MOODS[last.mood], words = todays.reduce((s, e) => s + (e.words || 0), 0);
-    return `<section class="panel"><h2>日記</h2><div class="jtoday"><span class="jm" aria-hidden="true">${m ? m[0] : '📔'}</span>
-      <div><b>今天寫了 ${todays.length} 篇</b><small><span class="num">${fmt(words)}</span> 字${S.journal.run > 1 ? `，連續 <span class="num">${S.journal.run}</span> 天` : ''}${S.journal.scored.has(tk) ? '' : `，寫滿 ${JOURNAL.min} 字才有獎勵`}</small></div></div>
-      <div class="btns"><button class="btn btn-ghost" data-act="jwrite">再寫一篇</button><button class="btn btn-ghost" data-tab="journal">看日記</button>${back}</div></section>`;
-  }
-  return `<section class="panel"><h2>日記</h2><p class="hint">${reward}${S.journal.run ? `已經連續 <b class="num">${S.journal.run}</b> 天。` : ''}</p>
-    <div class="btns"><button class="btn btn-brass" data-act="jwrite">寫今天的日記</button>${back}</div></section>`;
+/* ---------- 「今天」頁最上面：記生活（日記、影劇、記帳各一格，點了就開始寫） ---------- */
+function lifePanel(S, tk) {
+  const js = state.events.filter(e => e.type === 'journal'), jt = js.filter(e => e.day === tk), y = addDays(tk, -1);
+  const ws = new Set(watches().filter(e => e.day === tk).map(watchTitleKey)).size, es = spends().filter(e => e.day === tk), sum = es.reduce((a, e) => a + e.amount, 0);
+  const m = MOODS[jt.filter(e => e.mood).pop()?.mood], words = jt.reduce((a, e) => a + (e.words || 0), 0);
+  const tile = (act, icon, name, done, sub, c) => `<button class="life${done ? ' done' : ''}" style="--c:${c}" data-act="${act}"><span class="li" aria-hidden="true">${icon}</span><b>${name}</b><small class="num">${sub}</small></button>`;
+  const back = state.jkey && !js.some(e => e.day === y) ? `<button class="mini" data-act="jwrite" data-day="${y}">補寫昨天的日記</button>` : '';
+  const run = S.journal.run > 1 ? `日記連續 <b class="num">${S.journal.run}</b> 天` : '';
+  return `<section class="panel lifep"><h2>記生活</h2><div class="lifes">
+      ${tile('jwrite', m ? m[0] : '📔', '日記', jt.length, jt.length ? `${fmt(words)} 字${S.journal.scored.has(tk) ? '' : `・滿 ${JOURNAL.min} 字有獎勵`}` : `+${JOURNAL.xp} XP`, 'var(--life)')}
+      ${tile('wwopen', '🎬', '影劇', ws, ws ? `今天 ${ws} 部` : `+${WATCH.xp} XP`, 'var(--hobby)')}
+      ${tile('spopen', '💰', '記帳', es.length, es.length ? (sum ? `今天 $${fmt(sum)}` : '今天沒花錢') : `+${EXPENSE.xp} XP`, 'var(--health)')}</div>
+    ${run || back ? `<p class="lifel">${run}${back}</p>` : ''}</section>`;
 }
 /* ---------- 「我的 → 日記」 ---------- */
 function jSetupPanel() {
@@ -4471,9 +4555,8 @@ function wwRedeem(rid) {
 function watchEntryHTML(e, S) {
   const r = S.per[e.id] || {}, long = (e.review || '').length > 140 || (e.review || '').split('\n').length > 4;
   return `<article class="jent went">${posterHTML(e.poster, e.media)}<div class="wbody">
-      <div class="wh"><b>${esc(e.title)}</b><span class="dim">${e.year ? `${e.year}・` : ''}${mediaName(e.media)}${esc(watchPart(e))}</span>${e.with ? '<span class="wwith" title="和另一半一起看的">🛋️</span>' : ''}</div>
-      <div class="wmeta">${starsHTML(e.rating)}<span class="dim">${esc(dayLabel(e.day))}${r.xp ? `，+${r.xp} XP` : r.tag ? `，${esc(r.tag)}` : ''}</span>
-        <span class="jact"><button class="mini" data-act="wwedit" data-id="${esc(e.id)}">編輯</button><button class="btn-x" data-act="del" data-id="${esc(e.id)}" aria-label="刪除這筆影劇紀錄" title="刪除">×</button></span></div>
+      <div class="wh"><b>${esc(e.title)}</b><span class="dim">${e.year ? `${e.year}・` : ''}${mediaName(e.media)}${esc(watchPart(e))}</span>${e.with ? '<span class="wwith" title="和另一半一起看的">🛋️</span>' : ''}<span class="jact"><button class="mini" data-act="wwedit" data-id="${esc(e.id)}">編輯</button><button class="btn-x" data-act="del" data-id="${esc(e.id)}" aria-label="刪除這筆影劇紀錄" title="刪除">×</button></span></div>
+      <div class="wmeta">${starsHTML(e.rating)}<span class="dim">${esc(dayLabel(e.day))}${r.xp ? `，+${r.xp} XP` : r.tag ? `，${esc(r.tag)}` : ''}</span></div>
       ${e.review ? `<p class="jb wrv">${esc(e.review)}</p>${long ? '<button class="mini jmore" data-act="jmore">展開</button>' : ''}` : ''}</div></article>`;
 }
 function viewWatch(S) {
@@ -4490,6 +4573,84 @@ function viewWatch(S) {
       ${list.length ? list.slice(0, wf.more).map(e => watchEntryHTML(e, S)).join('') : `<p class="empty">${all.length ? '這一類還沒有紀錄。' : '還沒有紀錄。看完一部片，記下分數和一句話就好。'}</p>`}
       ${list.length > wf.more ? '<div class="btns" style="margin-top:12px"><button class="btn btn-ghost" data-act="wwmorelist">顯示更多</button></div>' : ''}</section>
     ${tmdbCredit()}`;
+}
+
+/* ---------- 記帳（build 27） ----------
+   一筆花費 = 一筆 expense 事件：day、amount（整數台幣，0 = 那天沒花錢）、cat（ECATS）、note。金額和備註是明文，不進隊伍摘要（partyDayRows）。
+   輸入只有兩步：打金額、點分類就存檔（分類按鈕本身就是 submit）。每月預算在 settings.budget。 */
+const sf = { month: 0, cat: '', more: EXPENSE.more };   // 記帳分頁的篩選（不存）
+const sp = { id: null };
+const spends = () => state.events.filter(e => e.type === 'expense').sort((a, b) => a.day < b.day ? 1 : a.day > b.day ? -1 : tms(b.ts) - tms(a.ts));
+const parseAmount = v => { const t = String(v ?? '').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/NT\$|[\s,，$]/gi, ''); return /^\d{1,8}$/.test(t) && Number(t) > 0 && Number(t) <= EXPENSE.max ? Number(t) : 0; };
+function spOpen(o = {}) {
+  const old = o.id ? state.events.find(e => e.id === o.id && e.type === 'expense') : null; if (o.id && !old) return;
+  const tk = todayKey(), day = old ? old.day : dayOk(o.day) && o.day <= tk ? o.day : tk, none = !state.events.some(e => e.type === 'expense' && e.day === day);
+  sp.id = old ? old.id : null;
+  const ov = wwShell(old ? '編輯花費' : '記一筆花費');
+  ov.innerHTML = `<form id="spform" class="jw sp" autocomplete="off">
+    <button type="submit" class="sr" tabindex="-1" aria-hidden="true">存檔</button>
+    <div class="jwh"><button type="button" class="btn btn-ghost" data-act="wwclose">取消</button><b>${old ? '編輯花費' : '記一筆'}</b>
+      <label><span class="sr">哪一天</span><input class="in num" type="date" name="day" value="${esc(day)}" max="${tk}" required></label></div>
+    <label class="spamt"><span>NT$</span><input class="num" name="amount" inputmode="numeric" maxlength="11" placeholder="0" aria-label="金額" value="${old && old.amount ? old.amount : ''}"></label>
+    <input class="in" name="note" maxlength="${EXPENSE.noteLen}" placeholder="備註（可以不寫）" aria-label="備註" value="${esc(old ? old.note || '' : cut(o.note, EXPENSE.noteLen))}">
+    <div class="spcats" role="group" aria-label="分類，點了就存檔">${Object.entries(ECATS).map(([k, [i, n]]) => `<button type="submit" name="cat" value="${k}" ${old && old.cat === k ? 'class="on" aria-current="true"' : ''}><span aria-hidden="true">${i}</span>${n}</button>`).join('')}</div>
+    <div class="jwf"><span>${old ? '改好後點一個分類就存檔' : '打金額，點分類就存好了'}</span>${!old && none ? '<button type="submit" class="mini" name="cat" value="none">🍃 這天沒花錢</button>' : ''}</div></form>`;
+  const a = ov.querySelector('[name="amount"]'); a.focus(); a.select();
+}
+function spSave(f, btn) {
+  const fd = new FormData(f), old = sp.id ? state.events.find(e => e.id === sp.id && e.type === 'expense') : null, tk = todayKey(), dv = String(fd.get('day') || ''), day = dayOk(dv) && dv <= tk ? dv : tk;
+  const zero = btn?.value === 'none', cat = Object.hasOwn(ECATS, btn?.value || '') ? btn.value : old?.cat, amount = zero ? 0 : parseAmount(fd.get('amount')), note = cut(fd.get('note'), EXPENSE.noteLen);
+  if (!zero && !amount) { toast(`金額要是 1 到 ${fmt(EXPENSE.max)} 的整數。`); f.querySelector('[name="amount"]').focus(); return; }
+  if (!zero && !cat) { toast('再點一個分類就存好了。'); return; }
+  if (zero && state.events.some(e => e.type === 'expense' && e.day === day)) { toast('那天已經有記帳了。'); return; }
+  const id = old ? old.id : uid('e'), ev = { id, type: 'expense', ts: old ? old.ts : nowISO(), day, amount, ...(zero ? {} : { cat }), ...(note ? { note } : {}), ...(old ? { editedAt: nowISO() } : {}) };
+  if (!validEvent(ev)) { toast('資料格式不對，沒有存。'); return; }
+  const rect = btn?.getBoundingClientRect(); sp.id = null;
+  if (old) state.events[state.events.indexOf(old)] = ev; else addEvent(ev);
+  wwClose(); commit();
+  const S = compute(), r = S.per[id];
+  if (!old && r.xp) { chime('tick'); haptic('tap'); flyXp(rect, `+${r.xp} XP`); }
+  const P = budgetInfo(S), left = P && day.startsWith(P.mk) && !zero ? (P.left >= 0 ? `，這個月還能花 NT$${fmt(P.left)}` : `，這個月超出預算 NT$${fmt(-P.left)}`) : '';
+  toast(`${old ? '改好了' : '記好了'}：${esc(eventTitle(ev))}${!old && r.xp ? `，+${r.xp} XP、+${r.coins} 代幣` : ''}${left}。`, old || zero ? null : { label: '再記一筆', fn: () => spOpen({ day }) });
+}
+// 這個月的預算進度：left 還能花多少、perDay 剩下的天數每天可以花多少、pace 比平均進度多花（正）或少花（負）
+function budgetInfo(S) {
+  const B = state.settings.budget || 0; if (!B) return null;
+  const tk = todayKey(), mk = tk.slice(0, 7), [y, m, d] = tk.split('-').map(Number), n = new Date(y, m, 0).getDate(), spent = S.expense.months[mk] || 0;
+  return { B, mk, spent, left: B - spent, days: n - d + 1, perDay: Math.max(0, Math.floor((B - spent) / (n - d + 1))), pace: Math.round(spent - B * d / n), pct: spent / B * 100, dayPct: d / n * 100 };
+}
+function setBudget(v) {
+  const n = String(v ?? '').trim() === '' ? 0 : parseAmount(v); if (!n && String(v ?? '').trim() !== '' && String(v).trim() !== '0') { toast('預算請填整數。'); return; }
+  state.settings.budget = n; touchMeta(); commit(); toast(n ? `每月預算設成 NT$${fmt(n)}` : '拿掉每月預算了');
+}
+function budgetHTML(S) {
+  const P = budgetInfo(S), form = `<form id="budgetform" class="row" autocomplete="off"><label class="field grow">每月預算（NT$，清空就是不設定）<input class="in num" name="budget" inputmode="numeric" maxlength="11" placeholder="15000" value="${P ? P.B : ''}"></label><button class="btn ${P ? 'btn-ghost' : 'btn-brass'}" type="submit">${P ? '改預算' : '設定預算'}</button></form>`;
+  if (!P) return form;
+  return `<div class="spb"><div class="spbh"><span>${P.left >= 0 ? `還能花 <b class="num">NT$${fmt(P.left)}</b>` : `超出預算 <b class="num">NT$${fmt(-P.left)}</b>`}</span><span class="dim num">預算 ${fmt(P.B)}</span></div>
+      <div class="spbar${P.left < 0 ? ' over' : P.pace > 0 ? ' fast' : ''}" role="progressbar" aria-label="預算用了多少" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, Math.round(P.pct))}"><i style="width:${Math.min(100, P.pct)}%"></i><em style="left:${P.dayPct}%" title="今天的平均進度"></em></div>
+      <p class="hint" style="margin:8px 0 0">${P.left < 0 ? '這個月先記著就好，下個月重新開始。' : `剩 ${P.days} 天，平均一天可以花 <b class="num">NT$${fmt(P.perDay)}</b>。${P.pace > 0 ? `目前比平均進度多花 NT$${fmt(P.pace)}。` : `比平均進度少花 NT$${fmt(-P.pace)}，很穩。`}`}</p></div>
+    <details class="jforgot"><summary>改每月預算</summary><div style="margin-top:10px">${form}</div></details>`;
+}
+function viewSpend(S) {
+  const mk = monthKey(sf.month), all = spends(), mon = all.filter(e => e.day.startsWith(mk)), total = mon.reduce((a, e) => a + e.amount, 0), byCat = {}, prev = S.expense.months[monthKey(sf.month + 1)] || 0;
+  for (const e of mon) if (e.amount) byCat[e.cat] = (byCat[e.cat] || 0) + e.amount;
+  if (sf.cat && !byCat[sf.cat]) sf.cat = '';
+  const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1]), top = cats[0]?.[1] || 1, days = {};
+  for (const e of mon) if (!sf.cat || e.cat === sf.cat) (days[e.day] ||= []).push(e);
+  const keys = Object.keys(days).sort().reverse(), saved = state.events.reduce((a, e) => a + (e.type === 'restraint' && e.amount > 0 && dayKey(e.ts).startsWith(mk) ? e.amount : 0), 0);
+  const stat = (v, l) => `<div class="stat"><span class="num">${v}</span><small>${l}</small></div>`;
+  const row = e => `<li><span class="i" aria-hidden="true">${eventIcon(e)}</span><button class="spe" ${e.amount ? `data-act="spedit" data-id="${esc(e.id)}" aria-label="編輯 ${esc(eventTitle(e))}"` : 'disabled'}><b>${e.amount ? ECATS[e.cat][1] : '沒花錢'}</b>${e.note ? `<small>${esc(e.note)}</small>` : ''}</button>
+    <span class="rw">${e.amount ? fmt(e.amount) : ''}</span><button class="btn-x" data-act="del" data-id="${esc(e.id)}" aria-label="刪除這筆帳" title="刪除">×</button></li>`;
+  return `<section class="panel"><div class="rhead"><h2>記帳</h2><button class="btn btn-brass" data-act="spopen">記一筆</button></div>
+      <p class="hint" style="margin:0 0 6px">每天第一筆 +${EXPENSE.xp} XP、+${EXPENSE.coins} 代幣，花多花少都一樣，沒花錢的日子也可以記。內容會同步到你的雲端（沒有加密），隊友看不到。</p>
+      <div class="stats">${stat(S.expense.run, '連續記帳天數')}${stat(S.expense.days, '記帳的天數')}${stat(`$${fmt(saved)}`, `${Number(mk.slice(5))} 月忍住省下的`)}</div></section>
+    <div class="grid2"><div><section class="panel"><div class="jcalh"><button class="btn-x" data-act="spmon" data-d="1" aria-label="上個月">‹</button><b>${recapLabel(mk)}</b><button class="btn-x" data-act="spmon" data-d="-1" aria-label="下個月" ${sf.month <= 0 ? 'disabled' : ''}>›</button></div>
+      <div class="sptotal"><span class="num">NT$${fmt(total)}</span><small>${prev ? `上個月 NT$${fmt(prev)}` : mon.length ? `${mon.filter(e => e.amount).length} 筆` : '這個月還沒有記帳'}</small></div>
+      ${cats.length ? `<ul class="spcat">${cats.map(([k, v]) => `<li><button data-act="spcat" data-k="${k}" aria-pressed="${sf.cat === k}"><span class="n"><span aria-hidden="true">${ECATS[k][0]}</span> ${ECATS[k][1]}</span><span class="b"><i style="width:${v / top * 100}%"></i></span><span class="num v">${fmt(v)}</span><span class="num p">${Math.round(v / total * 100)}%</span></button></li>`).join('')}</ul>` : ''}</section>
+      ${sf.month === 0 ? `<section class="panel"><h2>這個月的預算</h2>${budgetHTML(S)}</section>` : ''}</div>
+    <div><section class="panel"><h2>${sf.cat ? `${ECATS[sf.cat][0]} ${ECATS[sf.cat][1]}` : '明細'}${sf.cat ? ' <button class="mini" data-act="spcat" data-k="">看全部</button>' : ''}</h2>
+      ${keys.length ? keys.slice(0, sf.more).map(k => `<div class="day"><div class="dayhead"><b>${dayLabel(k)}</b><span>NT$${fmt(days[k].reduce((a, e) => a + e.amount, 0))}</span></div><ul class="log splog">${days[k].map(row).join('')}</ul></div>`).join('') : '<p class="empty">還沒有紀錄。打金額、點分類，兩步就記好。</p>'}
+      ${keys.length > sf.more ? '<div class="btns" style="margin-top:12px"><button class="btn btn-ghost" data-act="spmore">顯示更多</button></div>' : ''}</section></div></div>`;
 }
 
 /* ---------- 情侶隊：一起看的片、想一起看的片單（build 24，sync/party-v5.sql） ----------
@@ -5803,6 +5964,11 @@ document.addEventListener('click', e => {
   else if (act === 'jmorelist') { jf.more += 20; render(); }
   else if (act === 'jmore') { const a = t.closest('.jent'); a.classList.toggle('open'); t.textContent = a.classList.contains('open') ? '收起' : '展開'; }
   else if (act === 'wwopen') wwOpen();
+  else if (act === 'spopen') spOpen();
+  else if (act === 'spedit') spOpen({ id });
+  else if (act === 'spcat') { sf.cat = sf.cat === t.dataset.k ? '' : t.dataset.k; sf.more = EXPENSE.more; render(); }
+  else if (act === 'spmon') { sf.month = Math.max(0, sf.month + Number(t.dataset.d)); sf.cat = ''; sf.more = EXPENSE.more; render(); }
+  else if (act === 'spmore') { sf.more += EXPENSE.more; render(); }
   else if (act === 'wwclose') wwClose();
   else if (act === 'wwback') { ww.pick = null; ww.seasons = null; wwFind(); }
   else if (act === 'wwpick') wwPick(Number(t.dataset.i));
@@ -5837,7 +6003,7 @@ document.addEventListener('click', e => {
     const r = state.rewards.find(x => x.id === id); if (!r) return;
     if (compute().balance < r.cost) return;
     addEvent({ id: uid('rd'), type: 'redeem', ts: nowISO(), reward: { id: r.id, name: r.name, icon: r.icon, cost: r.cost }, source: 'manual' });
-    commit(); chime('tick'); toast(`已兌換「${esc(r.name)}」，去享受吧。`);
+    commit(); chime('tick'); toast(`已兌換「${esc(r.name)}」，去享受吧。`, { label: '有花錢，順便記帳', fn: () => spOpen({ note: r.name }) });
   }
   else if (act === 'chest') openChest(t.dataset.day);
   else if (act === 'recapimg') recapImage().catch(err => toast('圖片做不出來：' + esc(err.message)));
@@ -5923,6 +6089,8 @@ document.addEventListener('submit', e => {
   if (f.id === 'jwform') { jSave(f); return; }
   if (f.id === 'wwsearch') { wwSearch(fd.get('q')); return; }
   if (f.id === 'wwform') { wwSave(f); return; }
+  if (f.id === 'spform') { spSave(f, e.submitter); return; }
+  if (f.id === 'budgetform') { setBudget(fd.get('budget')); return; }
   if (f.id === 'jsetup') { jSetup(f); return; }
   if (f.id === 'junlock') { jUnlock(f); return; }
   if (f.id === 'jrecover') { jRecover(f); return; }
