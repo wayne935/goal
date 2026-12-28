@@ -41,7 +41,7 @@
 
 - **速度（build 34）**：「今天」頁每次重畫都會跑的東西不要呼叫 `lifeIndex()`（會整理全部紀錄），回憶用 `memIndex()`。
 
-- **第一次使用的引導（build 33）**：`introStep()` 只看紀錄和設定是不是全新的，登入的人要等第一次完整同步（`state.sync.fullAt`）才判斷；不能用 `metaAt` 判斷（第一次同步會自己填）。進度在 `state.seen.intro`。每日任務和每週目標包不包含解題看 `settings.codeDays`（`[{ d, on, i }]`，從那一天起生效），一律用 `codeOn(day)`、`codeWeek(wk)` 判斷、`setCode()` 修改；會影響任務的設定都要這樣記日期，不然以前拿到的獎勵和寶箱會變。
+- **第一次使用的引導（build 33）**：`introStep()` 只看紀錄和設定是不是全新的，登入的人要等第一次完整同步（`state.sync.fullAt`）才判斷；不能用 `metaAt` 判斷（第一次同步會自己填）。進度在 `state.seen.intro`。每日任務和每週目標包不包含解題看 `settings.codeDays`（`[{ d, on, i }]`，從那一天起生效），一律用 `codeOn(day)`、`codeWeek(wk)` 判斷、`setCode()` 修改；習慣一律用 `dropHabit()` 刪，任務用 `hadHabit(id, day)` 判斷（`settings.goneHabits`）。會影響任務的設定都要這樣記日期，不然以前拿到的獎勵和寶箱會變。
 
 - **搜尋（build 32）**：`srOpen()` 借用 `wwShell()`（class 加 `srv`），`srEntries()` 每次從 `state.events` 現找；關鍵字和解密後的日記不能存進 localStorage 或傳出去，標示找到的字一律用 `srMark()`（裡面有 `esc()`）。新增有文字的事件類型時，確認 `eventTitle()`、`note` 或 `review` 找得到。
 

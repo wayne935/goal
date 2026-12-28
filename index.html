@@ -1166,7 +1166,7 @@ if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw
    ========================================================= */
 /* 版本號：每次修改這個檔案都要 +1，並同步更新 version.json 的 build。
    Android App 會比對這個數字，有新版就自動下載。 */
-const APP_BUILD = 35;
+const APP_BUILD = 36;
 const LS_KEY = 'goal.v1';
 const TAB_KEY = 'goal.tab';
 /* 手機底部只放 5 個分頁：日記、影劇、徽章牆、紀錄、設定收進「我的」，頁面上方有子分頁 */
@@ -1424,13 +1424,24 @@ function setCode(on, intro) {
   const tm = addDays(todayKey(), 1), d = intro ? todayKey() : tm; if (codeOn(tm) === on) return;
   state.settings.codeDays = [...(state.settings.codeDays || []).filter(c => c.d < d), intro ? { d, on, i: 1 } : { d, on }].slice(-60);
 }
+/* 刪掉的習慣：settings.goneHabits = { id: { d, w } }，每日任務從 d 那天、每週目標從 w 那週起才不再出現。以前的日子照當時的習慣算，拿到的獎勵才不會變。
+   沒有記到的（build 36 以前就刪掉的）照舊當作從來沒有。 */
+const hadHabit = (id, day) => hasHabit(id) || day < (state.settings.goneHabits?.[id]?.d || ''), hadHabitWeek = (id, wk) => hasHabit(id) || wk < (state.settings.goneHabits?.[id]?.w || '');
+function dropHabit(i) {
+  const h = state.habits[i]; if (!h) return;
+  if (DEFAULT_HABITS.some(x => x.id === h.id)) {   // 任務只會用到預設習慣。今天、這週已經完成的不動，從明天、下週起
+    const S = compute(), tk = todayKey(), wk = weekStart(tk);
+    state.settings.goneHabits = { ...state.settings.goneHabits, [h.id]: { d: S.days[tk]?.questDone ? addDays(tk, 1) : tk, w: S.weeks[wk]?.done ? addDays(wk, 7) : wk } };
+  }
+  state.habits.splice(i, 1);
+}
 function questsFor(key) {
   return ['code', 'body', 'mind'].filter(slot => slot !== 'code' || codeOn(key)).map(slot => {
-    const pool = QUEST_POOL[slot].filter(q => (!q.need || hasHabit(q.need)) && (!q.since || key >= q.since));   // since：新任務只從那天起加入，舊日子的任務不變
+    const pool = QUEST_POOL[slot].filter(q => (!q.need || hadHabit(q.need, key)) && (!q.since || key >= q.since));   // since：新任務只從那天起加入，舊日子的任務不變
     return pool.length ? pool[hashStr(key + ':' + slot) % pool.length] : null;
   }).filter(Boolean);
 }
-const weekGoals = wk => WEEK_GOALS.filter(g => g.need ? hasHabit(g.need) : codeWeek(wk));
+const weekGoals = wk => WEEK_GOALS.filter(g => g.need ? hadHabitWeek(g.need, wk) : codeWeek(wk));
 function weekStart(key) { const [y, m, d] = key.split('-').map(Number); const wd = (new Date(y, m - 1, d).getDay() + 6) % 7; return addDays(key, -wd); }
 const emptyDay = () => ({ xp: 0, coins: 0, lc: 0, newLc: 0, diffs: new Set(), cats: new Set(), catXp: {}, habits: {}, crits: {}, any: false });
 const GRAPH_TAGS = ['graph-theory', 'graph', 'tree', 'binary-tree', 'breadth-first-search', 'depth-first-search', 'union-find', 'topological-sort', 'shortest-path', 'binary-search-tree'];
@@ -2281,6 +2292,7 @@ function validSettings(o) {
   if (o.dayStartHour != null) out.dayStartHour = Math.round(num(o.dayStartHour, 0, 6, 4));
   if (typeof o.sound === 'boolean') out.sound = o.sound;
   if (typeof o.haptics === 'boolean') out.haptics = o.haptics;
+  if (o.goneHabits && typeof o.goneHabits === 'object') { const g = {}; for (const h of DEFAULT_HABITS) { const x = Object.hasOwn(o.goneHabits, h.id) && o.goneHabits[h.id]; if (x && dayOk(x.d) && dayOk(x.w)) g[h.id] = { d: x.d, w: x.w }; } out.goneHabits = g; }
   if (Array.isArray(o.codeDays)) out.codeDays = o.codeDays.filter(c => c && dayOk(c.d) && typeof c.on === 'boolean').map(c => c.i ? { d: c.d, on: c.on, i: 1 } : { d: c.d, on: c.on }).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0).slice(-60);
   else if (o.code === false) out.codeDays = [{ ...OLD_CODE_OFF }];
   if (typeof o.hideLinkTip === 'boolean') out.hideLinkTip = o.hideLinkTip;
@@ -6443,7 +6455,7 @@ document.addEventListener('click', e => {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
   else if (act === 'addhabit') { state.habits.push({ id: uid('h'), name: '新習慣', icon: '⭐', cat: 'life', xp: 5, coins: 3, dailyMax: 1 }); touchMeta(); save(); render(); }
-  else if (act === 'delhabit') { state.habits.splice(Number(t.dataset.i), 1); touchMeta(); save(); render(); }
+  else if (act === 'delhabit') { dropHabit(Number(t.dataset.i)); touchMeta(); save(); render(); }
   else if (act === 'cloudsync') syncNow(true);
   else if (act === 'cloudlogout') cloudLogout();
   else if (act === 'appupdate') checkAppUpdate(true);
