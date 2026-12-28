@@ -1,5 +1,5 @@
 {
-  "build": 24,
+  "build": 25,
   "minNative": 6,
   "files": [
     "index.html",
@@ -10,5 +10,5 @@
     "icons/icon-maskable-512.png",
     "icons/apple-touch-icon.png"
   ],
-  "notes": "影劇心得：用 TMDB 搜片、打分數、寫心得；情侶隊多了一起看的片和想一起看的片單（要先在 Supabase 建立 tmdb 函式、執行 sync/party-v5.sql）"
+  "notes": "啟動更順：打開 App 先看到徽章載入動畫，資料準備好才一次出現完整畫面；字體和雲端同步不再擋住畫面"
 }

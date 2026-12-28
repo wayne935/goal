@@ -18,6 +18,8 @@
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
+        <!-- Android 12 以上的系統開場畫面底色，跟網頁的啟動畫面一樣 -->
+        <item name="windowSplashScreenBackground">#24473d</item>
     </style>
     <!-- 鎖定畫面（LockActivity 是一般的 Activity，用系統主題） -->
     <style name="GoalLock" parent="android:Theme.Material.NoActionBar">

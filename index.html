@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Chiron+GoRound+TC:wght@400..700&family=Nunito:wght@400..800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Chiron+GoRound+TC:wght@400..700&family=Nunito:wght@400..800&display=swap" rel="stylesheet" id="fontcss" media="print" onload="this.media='all'">   <!-- media=print：下載字體時不擋畫面，載好才套用 -->
 <style>
 :root{
   --felt:#24473d; --felt-deep:#183129; --felt-hi:#2f5a4d; --felt-hi2:#376657;
@@ -37,6 +37,21 @@ button{cursor:pointer}
 .num{font-family:var(--ff-num);font-weight:600;letter-spacing:.01em;font-variant-numeric:tabular-nums}
 .dim{color:var(--chalk-dim)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* ---------- 啟動畫面 ---------- 跟原生的開場圖同一枚徽章、同一個底色，接起來看不出換手。只動 transform / opacity，主執行緒在忙時動畫也不會頓 */
+#splash{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:#24473d;animation:spout .3s ease-out 8s forwards}   /* 8 秒後自己收掉：萬一程式出錯也不會卡在這裡 */
+#splash .sp{position:relative;width:116px;height:116px}
+#splash .sp i{position:absolute;border-radius:50%}
+#splash .rim{inset:0;background:radial-gradient(circle,#b58a35 60%,#7f5d1c);box-shadow:0 8px 18px rgba(0,0,0,.35)}
+#splash .face{inset:11.5px;background:radial-gradient(circle at 42% 38%,#ec7f68,#e0583f 38%,#963423)}
+#splash svg{position:absolute;inset:0;width:100%;height:100%;animation:spstar 1.5s ease-in-out .25s infinite}
+#splash .arc{inset:-15px;border:3px solid transparent;border-top-color:#f6dc93;border-right-color:rgba(246,220,147,.35);opacity:0;animation:ovin .3s ease-out .25s forwards,spin 1s linear .25s infinite}
+#splash p{position:absolute;top:calc(100% + 34px);left:50%;width:240px;margin:0 0 0 -120px;text-align:center;font-size:15px;color:#aebdaf;opacity:0;animation:ovin .4s ease-out 1.2s forwards}
+#splash.out{pointer-events:none;opacity:0;animation:none;transition:opacity .24s ease-out}
+#splash.out .sp{transform:scale(1.14);transition:transform .24s ease-out}
+@keyframes spstar{50%{transform:scale(1.09)}}
+@keyframes spout{to{opacity:0;visibility:hidden}}
+@media (prefers-reduced-motion:reduce){#splash svg{animation:none}#splash .arc{animation:ovin .3s ease-out .25s forwards}#splash.out .sp{transform:none}}
 
 /* ---------- header ---------- */
 .top{display:flex;align-items:center;gap:22px;padding-top:24px;padding-bottom:14px}
@@ -872,6 +887,7 @@ code.k{font-family:ui-monospace,Consolas,monospace;font-size:13.5px;background:r
   .tab .ti{font-size:21px}
   .tab.tab-sub{display:none}
   .tab-me,.subtabs{display:flex}
+  .tab-me .dot{position:absolute;top:5px;right:0;margin:0}   /* 同步完才出現的燈號，不能把分頁列撐高 */
   .tab[aria-current="page"]::after{bottom:-6px;left:30%;right:30%}
   main{padding-bottom:110px}
   .panel{padding:20px 18px 18px}
@@ -1014,6 +1030,7 @@ code.k{font-family:ui-monospace,Consolas,monospace;font-size:13.5px;background:r
 </style>
 </head>
 <body>
+<div id="splash" role="status"><div class="sp"><i class="rim"></i><i class="face"></i><svg viewBox="0 0 512 512" aria-hidden="true"><path d="M260 156l27 74 79 3-61 50 21 73-66-41-64 41 20-76-62-47 78-3z" fill="#732a1d"/><path d="M256 149l28 74 78 4-61 49 21 76-66-42-66 42 21-76-61-49 78-4z" fill="#f6dc93"/></svg><i class="arc"></i><p>正在準備你的紀錄…</p></div></div>
 <div class="wrap">
   <header class="top" id="hdr"></header>
   <nav class="tabs" id="tabs" aria-label="主要分頁"></nav>
@@ -1033,7 +1050,7 @@ if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw
    ========================================================= */
 /* 版本號：每次修改這個檔案都要 +1，並同步更新 version.json 的 build。
    Android App 會比對這個數字，有新版就自動下載。 */
-const APP_BUILD = 24;
+const APP_BUILD = 25;
 const LS_KEY = 'goal.v1';
 const TAB_KEY = 'goal.tab';
 /* 手機底部只放 5 個分頁：日記、影劇、徽章牆、紀錄、設定收進「我的」，頁面上方有子分頁 */
@@ -2330,21 +2347,27 @@ const TABS = [
   { id: 'history',  name: '紀錄',   icon: '📒' },
   { id: 'settings', name: '設定',   icon: '⚙️' },
 ];
+let booting = true;   // 啟動畫面還在
 let tab = (() => { try { return localStorage.getItem(TAB_KEY) || 'today'; } catch (e) { return 'today'; } })();
 if (!TABS.some(t => t.id === tab)) tab = 'today';
 let historyDays = 21;
 
-function render() {
+/* 背景更新（雲端同步、隊伍、守護狀態）用 render(QUIET)：內容跟畫面上一樣就不重畫，正在填的表單、播到一半的動畫不會被打斷 */
+const QUIET = Symbol('quiet'); let shownHTML = '', shownTab = '';
+function render(mode) {
   const S = compute(), chatFocus = document.activeElement?.id === 'pchatin', keepId = /^(cpr-|cpans$)/.test(document.activeElement?.id || '') ? document.activeElement.id : '';
   if (typeof pushWidget === 'function') { pushWidget(); pushGuard(); }
   applyTheme(S); renderHeader(S); renderTabs();
   const v = $('#view');
   try {
-  v.innerHTML = tab === 'today' ? viewToday(S) : tab === 'badges' ? viewBadges(S) : tab === 'shop' ? viewShop(S) : tab === 'journal' ? viewJournal(S) : tab === 'watch' ? viewWatch(S)
+  const html = tab === 'today' ? viewToday(S) : tab === 'badges' ? viewBadges(S) : tab === 'shop' ? viewShop(S) : tab === 'journal' ? viewJournal(S) : tab === 'watch' ? viewWatch(S)
               : tab === 'history' ? viewHistory(S) : tab === 'problems' ? viewProblems(S) : tab === 'boss' ? viewBoss(S) : viewSettings(S);
+  if (mode !== QUIET || html !== shownHTML || tab !== shownTab) {
+  v.innerHTML = html; shownHTML = html; shownTab = tab;
   if (ME_TABS.includes(tab)) v.insertAdjacentHTML('afterbegin', `<nav class="subtabs" aria-label="我的">${TABS.filter(t => ME_TABS.includes(t.id)).map(t => `<button data-tab="${t.id}" ${t.id === tab ? 'aria-current="page"' : ''}><span aria-hidden="true">${t.icon}</span> ${t.name}</button>`).join('')}</nav>`);
+  }
   } catch (err) {
-    console.error(err);
+    console.error(err); shownHTML = '';
     v.innerHTML = `<section class="panel"><h2>這一頁顯示不出來</h2><p class="hint">發生錯誤：${esc(err.message)}。其他分頁和資料不受影響，請把這段訊息告訴 Claude。</p></section>`;
   }
   if (tab === 'journal') { fillJournal(); if (jf.view === 'ex' && isCouple()) cpMarkSeen(); }
@@ -3516,6 +3539,7 @@ function animateCount(el, from, to, dur = 700) {
 
 /* ---------- 全螢幕慶祝 ---------- */
 function showNextCelebration() {
+  if (booting) return;   // 啟動畫面還蓋著：等 reveal() 再播
   const ov = $('#overlay'), box = $('#unlock');
   const c = celebrations[0];
   if (!c) {
@@ -3764,13 +3788,13 @@ const idb = (() => {
   };
 })();
 function fsError(msg) { fs.errors.push(`${hhmm(nowISO())} ${msg}`); if (fs.errors.length > 20) fs.errors.shift(); }
-async function initFS() {
+async function initFS() {   // 只查有沒有連結（很快）；讀資料夾的 afterLink() 由開機流程在畫面出現後才做
   if (!('showDirectoryPicker' in window)) { fs.status = 'unsupported'; return; }
   try {
     const h = await idb.get('dir'); if (!h) return;
     fs.handle = h;
     const p = await h.queryPermission({ mode: 'readwrite' });
-    if (p === 'granted') { fs.status = 'linked'; await afterLink(); } else fs.status = 'needs-permission';
+    fs.status = p === 'granted' ? 'linked' : 'needs-permission';
   } catch (e) { fsError('無法讀取先前連結的資料夾：' + e.message); }
 }
 async function linkFolder() {
@@ -4664,7 +4688,7 @@ async function syncNow() {
   cloud.busy = false;
   const changed = h32({ e: state.events, d: state.deleted, m: metaPayload() }) !== before;
   try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
-  if (changed) { scheduleFileSave(); checkUnlocks(); render(); } else renderCloud();
+  if (changed) { scheduleFileSave(); checkUnlocks(); render(QUIET); } else renderCloud();
   if (cloud.again) { cloud.again = false; scheduleCloudSync(500); }
   if (cloud.status === 'ok') syncParty();   // 隊伍失敗不影響同步狀態
 }
@@ -4953,7 +4977,7 @@ async function syncParty() {
     console.warn('party', e);
   }
   party.busy = false;
-  if (h32([party.status, party.raw, party.error, state.events.length]) !== before) { checkUnlocks(); render(); }
+  if (h32([party.status, party.raw, party.error, state.events.length]) !== before) { checkUnlocks(); render(QUIET); }
 }
 async function pullCouple(raw, me, tk) {
   [raw.exchange, raw.myShared, raw.answers] = await Promise.all([partyApi.pullExchange(), partyApi.myShared(me), partyApi.pullAnswers(addDays(tk, -1))]);
@@ -5329,7 +5353,7 @@ async function refreshGuard(rerender = true) {
   const after = JSON.stringify({ s: guard.status.session?.id, g: guard.status.guard, n: guard.status.notify, m: guard.status.mode, h: guard.status.health });
   pushGuard();
   focusPoll();
-  if (rerender && before !== after && (tab === 'today' || tab === 'settings')) { await drainWidgetQueue(); render(); }
+  if (rerender && before !== after && (tab === 'today' || tab === 'settings')) { await drainWidgetQueue(); render(QUIET); }
 }
 // 專注中每秒更新倒數；時間到就請原生端結算，再把事件收回來
 function focusPoll() {
@@ -5965,20 +5989,38 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !IS_N
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(err => console.warn('service worker', err)));
 }
 
-/* ---------- boot ---------- */
-render();
-(async () => {
+/* ---------- boot ----------
+   先等「本機就有」的東西（登入狀態、隊伍快取、守護狀態、小工具打卡），畫一次完整的畫面再收掉啟動畫面；
+   要等網路或比較慢的（雲端同步、App 清單、Goal 資料夾、Health Connect）都在畫面出現之後做，不要加進 bootLocal()。 */
+const BOOT = { max: 2500, font: 250 };   // 最多等多久（毫秒）：本機資料、字體
+const within = (p, ms) => Promise.race([p.then(() => true), new Promise(r => setTimeout(r, ms, false))]);
+async function bootLocal() {
   await loadSession();
   if (cloud.session && bindAccount(myUid(), cloud.session.email || '', 'boot') === 'blocked') { cloudLogout(); toast('讀不到登入帳號，請重新登入雲端同步'); }
   loadParty();
-  await initFS();
-  await drainWidgetQueue();
-  await refreshGuard(false);
-  if (guard.supported) await loadApps();   // 第一次會把簡訊、地圖、日曆放進白名單
-  await drainWidgetQueue();   // 原生端在 guardStatus 時結算的專注、宵禁
-  render();
+  await Promise.all([initFS(), refreshGuard(false)]);
+  await drainWidgetQueue();   // 在 guardStatus 之後：原生端那時才結算專注、宵禁
+}
+async function fontsReady() {
+  const l = $('#fontcss');
+  if (l && l.media !== 'all') await new Promise(r => { l.addEventListener('load', r, { once: true }); l.addEventListener('error', r, { once: true }); });
+  void document.body.offsetWidth; await document.fonts.ready;
+}
+function reveal() {
+  if (!booting) return;
+  booting = false;
+  const el = $('#splash'); if (el) { el.classList.add('out'); setTimeout(() => el.remove(), 300); }
+  if (celebrations.length && $('#overlay').hidden) showNextCelebration();
+}
+(async () => {
+  const local = bootLocal().catch(e => console.error('boot', e));
+  const inTime = await within(local, BOOT.max);
+  try { render(); if (inTime) await within(handleLaunch(), 500); await within(fontsReady(), BOOT.font); } finally { reveal(); }
+  if (!inTime) { await local; render(QUIET); await handleLaunch(); }
+  if (fs.status === 'linked') await afterLink();
   if (cloud.session) await syncNow();
-  handleLaunch(); syncHealth(false);
+  if (guard.supported) loadApps().then(() => render(QUIET));   // 第一次會把簡訊、地圖、日曆放進白名單；在同步之後，雲端已經有白名單就用雲端的
+  syncHealth(false);
   // 第一次在這個裝置開啟時，把目前等級當作「已看過」，之後升級才播動畫
   if (!lsGet(LV_SEEN)) lsSet(LV_SEEN, compute().level);
   levelReady = true; checkUnlocks();
