@@ -1,6 +1,6 @@
 # 接下來要實作的事
 
-> 更新：2026-12-29　｜　目前網頁 build 28，原生 NATIVE_VERSION 6（`version.json` 的 minNative 6）
+> 更新：2026-12-29　｜　目前網頁 build 29，原生 NATIVE_VERSION 6（`version.json` 的 minNative 6）
 > 先讀 `CLAUDE.md`（架構、發佈規則、測試方法）。設計理由與研究依據在 `PLAN.md` 第 8 節。
 
 ## 目前狀態
@@ -81,4 +81,7 @@
 
 - **build 28 生活時間軸（2026-12-29，PLAN 11.5）**：`GROUPS` / `goTab()`、`viewLife()`、`lifeIndex()`、`memories()`、`dayCard()`。測試 `node sync/test/life-test.mjs`；記帳的兩台裝置測試加在 `sync/test/sync-two-devices-test.mjs`。
   - 已知取捨：回憶不含只有打卡或花費的日子；日記分頁自己的「一年前的今天」還留著。
-  - **下一步**：情侶隊的共同時間軸（PLAN 第 12 節第 4 項），再來是「今天」頁瘦身。
+
+- **build 29 我們的時間軸（2026-12-29，PLAN 11.6）**：`tl.view`、`viewCoupleLife()`、`coupleIndex()`、`coupleDates()`、`cpDeep()`、`cpUI.only`。測試 `node sync/test/couple-life-test.mjs`。
+  - 已知取捨：交換日記最多拉最近 500 篇、對方分享的心情只有 60 天；時間軸上的日記點進去才能回覆，只看一篇時不會把「新的」清掉。
+  - **下一步**：「今天」頁瘦身（PLAN 第 12 節第 6 項）。

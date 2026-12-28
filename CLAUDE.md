@@ -39,6 +39,8 @@
 
 - **生活時間軸（build 28）**：`viewLife()`，`lifeIndex()` 每次從 `state.events` 整理成一天一筆（不另外存），`dayCard()` 畫一張卡，`memories()` 找以前的今天（有日記、影劇或徽章才算，月底沒有同一天就跳過）。日記內容用 `.jent[data-jid]` 交給 `fillJournal()` 解密。新增生活類事件時要加進 `lifeIndex()` 和 `dayCard()`。
 
+- **我們的時間軸（build 29）**：`viewCoupleLife()`、`coupleIndex()`、`coupleCard()` 只能讀 `party` 物件（雲端上兩個人都讀得到的），**不能讀 `state.events`**，私人日記、記帳、沒分享的影劇才不會混進來。每日一問和一起看的片要兩個人都有才放進去（RLS 之外再擋一次）。以前的資料只在 `cpDeep()` 時拉（`party.raw.deep`），只放記憶體。測試 `node sync/test/couple-life-test.mjs`。
+
 ## 寫程式的慣例
 - 照現有風格：緊湊的單行函式、`$()`、模板字串產生 HTML、`data-act` 事件委派（click / submit / change 都在檔案最後）。
 - **所有顯示在畫面上的文字都要經過 `esc()`**；所有外部資料（inbox、貼上、備份、雲端）都要經過 `validXxx()`。這是 build 3 資安修正的重點，不要退步。
@@ -58,6 +60,7 @@
 - 測隊伍時把 `__goal.partyApi` 的方法換成回傳假資料的函式，再呼叫 `__goal.syncParty()`。
 - 測記帳：`node sync/test/spend-test.mjs`（不連網路，約 15 秒）。
 - 測時間軸和回憶：`node sync/test/life-test.mjs`。
+- 測情侶隊的時間軸和隱私：`node sync/test/couple-life-test.mjs`（兩個帳號、假的 Supabase）。
 - 測影劇：雲端 session 連不到 TMDB（api.themoviedb.org、image.tmdb.org 都被擋），用 Playwright 的 `route` 攔 `…supabase.co/functions/v1/tmdb?path=…` 回假的搜尋結果（記得放幾筆壞資料：person、`javascript:` 海報、`<img onerror>` 片名），`image.tmdb.org` 回一張假圖。代轉函式本身用 `node sync/test/tmdb-function-test.mjs` 測。
 - 改了 SQL 可以在本機測：雲端環境有 PostgreSQL 16，建一個假的 `auth` schema（`auth.users`、用 `request.jwt.claim.sub` 實作 `auth.uid()`）和 `anon` / `authenticated` 角色，再 `set role authenticated` 模擬不同使用者。
 - 測多天的邏輯：改 localStorage 的 `goal.v1`（例如把 Boss 的 `createdAt` 或事件的 `ts` 往前調）後重新整理。測完 `localStorage.clear()`。
