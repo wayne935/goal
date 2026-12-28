@@ -745,6 +745,16 @@ textarea.in.jwb{font-family:var(--ff-zh);font-size:17px;line-height:1.75;min-hei
 .life.done small{color:var(--chalk)}
 .lifel{margin:12px 0 0;font-size:14.5px;color:var(--chalk-dim);display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
 .lifel .mini{margin:0}
+.qm{margin-top:14px;padding-top:12px;border-top:1px dashed var(--chalk-faint);display:grid;gap:10px}
+.qm.lock,.qmh{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}
+.qm.lock{font-size:15px;color:var(--chalk-dim)}
+.qms{display:flex;gap:6px}
+.qms button{font-size:24px;line-height:1;width:46px;height:46px;border-radius:12px;border:1.5px solid var(--chalk-faint);background:none}
+.qms button[aria-pressed=true]{background:var(--dc);border-color:var(--chalk)}
+.qm .jtagf{margin:0}
+.qm small{font-size:13.5px;color:var(--chalk-dim)}
+.qmf{display:flex;gap:10px}.qmf .mini{margin:0}
+.jwp{margin:0;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:15px;color:var(--chalk-dim)}.jwp .mini{margin:0}
 .tagsd{margin-top:14px}
 .tagsd summary{cursor:pointer;color:var(--chalk-dim);font-size:14.5px;padding:4px 0}
 .tagsd .chips{margin-top:8px}
@@ -1166,7 +1176,7 @@ if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw
    ========================================================= */
 /* 版本號：每次修改這個檔案都要 +1，並同步更新 version.json 的 build。
    Android App 會比對這個數字，有新版就自動下載。 */
-const APP_BUILD = 36;
+const APP_BUILD = 37;
 const LS_KEY = 'goal.v1';
 const TAB_KEY = 'goal.tab';
 /* 手機底部只放 5 個分頁：日記、影劇、徽章牆、紀錄、設定收進「我的」，頁面上方有子分頁 */
@@ -1828,8 +1838,8 @@ function compute() {
         const long = w >= JOURNAL.long; jScored[e.day] = e.id;
         r = { xp: JOURNAL.xp + (long ? JOURNAL.longXp : 0), coins: JOURNAL.coins + (long ? JOURNAL.longCoins : 0), tag: [back ? '補寫昨天' : '', long ? `${JOURNAL.long} 字以上` : ''].filter(Boolean).join('，') };
         cat = 'life'; d.cats.add('life'); if (!back) d.journal = (d.journal || 0) + 1;
-      } else r.tag = w < JOURNAL.min ? `不到 ${JOURNAL.min} 字，只記錄` : back === 2 ? '補寫太久以前的日子，只記錄' : '這天的日記已經拿過獎勵，只記錄';
-      d.any = true;
+      } else r.tag = e.quick ? '只記心情，不給分' : w < JOURNAL.min ? `不到 ${JOURNAL.min} 字，只記錄` : back === 2 ? '補寫太久以前的日子，只記錄' : '這天的日記已經拿過獎勵，只記錄';
+      if (!e.quick) d.any = true;   // 只點心情不算「有紀錄」，不影響連續天數
     } else if (e.type === 'couple') {          // 情侶隊：分享日記、回覆對方、回答每日一問，各一天一次（不算「有紀錄」）
       const k = `${e.act}|${e.day}`;
       if (cpDone.has(k) || (e.day !== dk && e.day !== addDays(dk, -1))) r.tag = '這天已經拿過這個獎勵，只記錄';
@@ -2127,6 +2137,7 @@ function eventTitle(e) {
     return e.result === 'done' ? `${n}（鎖機 ${e.minutes} 分）` : e.result === 'aborted' ? `緊急解鎖：${n}` : `取消專注：${n}`;
   }
   if (e.type === 'gate') return e.skipped ? `忍住沒打開 ${e.app || ''}` : `放行 ${e.app || '分心 App'} ${e.minutes} 分鐘`;
+  if (e.type === 'journal' && e.quick) return `${e.day === dayKey(e.ts) ? '' : `${dayLabel(e.day)}的`}心情${MOODS[e.mood] ? `：${MOODS[e.mood][1]}` : ''}${(e.tags || []).map(t => ` #${t}`).join('')}`;
   if (e.type === 'journal') return `${e.day === dayKey(e.ts) ? '' : `補寫${dayLabel(e.day)}的`}日記・${fmt(e.words || 0)} 字`;
   if (e.type === 'couple') return COUPLE_ACTS[e.act]?.[1] || '情侶隊';
   if (e.type === 'watch') return `${e.media === 'tv' ? '追劇' : '看電影'}：${e.title}${watchPart(e)}${e.rating ? `（${e.rating / 2} 顆星）` : ''}`;
@@ -2193,6 +2204,7 @@ function validEvent(e) {
     // 日記只由網頁自己產生（normalize 不接受）；內容是加密的，這裡只檢查格式
     case 'journal': {
       const n = e.enc, intIn = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+      if (e.quick != null && !(e.quick === 1 && e.words === 0)) { const { quick, ...x } = e; e = x; }   // quick = 只記心情（build 37）。舊版 App 幫它補了字就是一般日記，不能丟掉
       if (!dayOk(e.day) || !intIn(e.words, 0, 20000) || (e.mood != null && !intIn(e.mood, 1, 5)) || (e.editedAt != null && !isoOk(e.editedAt))) return null;
       if (e.tags != null && !(Array.isArray(e.tags) && e.tags.length <= JOURNAL.tags && e.tags.every(t => typeof t === 'string' && t && cleanTag(t) === t))) return null;
       return n && typeof n === 'object' && safeKey(n.k) && n.k.length <= 40 && b64ok(n.iv, 16, 16) && b64ok(n.ct, 24, 40000) ? e : null;
@@ -3246,7 +3258,7 @@ function coupleSettingsHTML() {
   return `<div class="cpset"><div class="row" style="align-items:flex-end;gap:12px 18px">
       <div class="field">隊伍類型${kinds}</div>
       ${isCouple() ? `<label class="field" style="width:180px">在一起的日子<input class="in num" type="date" id="psince" value="${esc(party.since || '')}" max="${tk}"></label>` : ''}</div>
-    ${isCouple() ? `<label class="field cpmoodsw">讓${esc(p ? p.name : '另一半')}看到我每天的心情（寫日記時選的表情）${sw('id="cpmood"', state.settings.coupleMood !== false)}</label>` : ''}
+    ${isCouple() ? `<label class="field cpmoodsw">讓${esc(p ? p.name : '另一半')}看到我每天的心情（寫日記或記心情時選的表情）${sw('id="cpmood"', state.settings.coupleMood !== false)}</label>` : ''}
     <p class="hint" style="margin:8px 0 0">${isCouple() ? '情侶隊最多 2 人，多了交換日記、每日一問、紀念日和玫瑰外觀。改回朋友隊後交換日記會先藏起來，改回來就看得到。'
       : party.members.length > COUPLE.size ? '情侶隊只能有 2 個人。' : '只有兩個人的話可以改成情侶隊：多了交換日記、每日一問、紀念日和玫瑰外觀。'}</p></div>`;
 }
@@ -3284,7 +3296,7 @@ function couplePanel(S, tk) {
   if (!isCouple()) return '';
   const p = partner(), pn = esc(p ? p.name : '另一半'), n = coupleDays(tk), pd = p ? party.days[p.uid]?.[tk] : null, mm = dayMoods()[tk] || 0, nw = cpNew();
   const card = (who, m, sub) => `<div class="cpm"><span class="cpme" ${m ? `style="--mc:var(--m${m})"` : ''} aria-hidden="true">${m ? MOODS[m][0] : '·'}</span><div><b>${who}</b><small>${sub}</small></div></div>`;
-  const mySub = mm ? `今天${MOODS[mm][1]}${state.settings.coupleMood === false ? '（沒有分享）' : ''}` : S.days[tk]?.any ? '今天有紀錄，寫日記時可以選心情' : '今天還沒動';
+  const mySub = mm ? `今天${MOODS[mm][1]}${state.settings.coupleMood === false ? '（沒有分享）' : ''}` : S.days[tk]?.any ? '今天有紀錄，可以在「記生活」點心情' : '今天還沒動';
   const pSub = pd?.mood ? `今天${MOODS[pd.mood][1]}` : pd?.active ? '今天有紀錄' : '今天還沒動';
   return `<section class="panel couplep"><div class="cphead"><span class="cpheart" aria-hidden="true">💞</span><div class="cpt">
       ${n ? `<b>在一起第 <span class="num">${fmt(n)}</span> 天</b><small>${esc(annivText(party.since, tk))}</small>`
@@ -3538,7 +3550,7 @@ function monthRecap(S, mk) {
   o.chests = Object.keys(S.chests).filter(k => k.startsWith(mk)).length;
   const js = state.events.filter(e => e.type === 'journal' && e.day.startsWith(mk)), mc = {};
   for (const e of js) if (e.mood) mc[e.mood] = (mc[e.mood] || 0) + 1;
-  o.journal = js.length; o.mood = Number(Object.entries(mc).sort((a, b) => b[1] - a[1])[0]?.[0]) || 0;
+  o.journal = js.filter(e => !e.quick).length; o.mood = Number(Object.entries(mc).sort((a, b) => b[1] - a[1])[0]?.[0]) || 0;
   o.watch = new Set(state.events.filter(e => e.type === 'watch' && e.day.startsWith(mk)).map(watchTitleKey)).size;
   o.spent = S.expense.months[mk] || 0; o.spendDays = [...S.expense.scored].filter(k => k.startsWith(mk)).length;
   const top = Object.entries(o.habits).sort((a, b) => b[1] - a[1])[0]; o.topHabit = top ? { h: state.habits.find(h => h.id === top[0]), n: top[1] } : null;
@@ -4255,6 +4267,7 @@ async function jRemember(dk) {   // 這台裝置只留不能匯出的版本
   const dev = await crypto.subtle.importKey('raw', await crypto.subtle.exportKey('raw', dk), { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
   const slot = jSlot(state.jkey.kid); await jIdbPut(slot, dev); jc.slot = slot; jc.key = dev; jc.loading = false;
 }
+const jReady = () => { if (!booting && ['journal', 'life', 'today'].includes(tab)) render(QUIET); };   // 啟動時第一次畫面會等金鑰，不用再畫一次
 // 'none'（還沒設定）、'loading'、'locked'（這台裝置還沒輸入密碼）、'open'
 function jState() {
   const k = state.jkey; if (!k) return 'none';
@@ -4263,8 +4276,8 @@ function jState() {
   if (jc.slot !== slot) {
     if (!jc.slot.startsWith(`${state.owner || 'local'}:`)) jc.plain.clear();   // 換帳號：解密過的快取不留
     jc.slot = slot; jc.key = null; jc.loading = true;
-    jIdbGet(slot).then(key => { if (jc.slot === slot) { jc.key = key || null; jc.loading = false; if (tab === 'journal' || tab === 'life') render(); } })
-      .catch(() => { if (jc.slot === slot) { jc.loading = false; if (tab === 'journal' || tab === 'life') render(); } });
+    jc.wait = jIdbGet(slot).then(key => { if (jc.slot === slot) { jc.key = key || null; jc.loading = false; jReady(); } })
+      .catch(() => { if (jc.slot === slot) { jc.loading = false; jReady(); } });
   }
   return jc.loading ? 'loading' : jc.key ? 'open' : 'locked';
 }
@@ -4353,7 +4366,7 @@ function jFormData(f) {
   return { day: dayOk(dv) && dv <= tk ? dv : tk, mood: Number.isInteger(mood) && mood >= 1 && mood <= 5 ? mood : 0, tags,
     title: str(fd.get('title'), JOURNAL.titleLen).trim(), body: str(fd.get('body'), JOURNAL.maxLen).replace(/\s+$/, '') };
 }
-const jUsedTags = () => { const n = {}; for (const e of state.events) if (e.type === 'journal') for (const t of e.tags || []) n[t] = (n[t] || 0) + 1; return Object.keys(n).sort((a, b) => n[b] - n[a]); };
+const jUsedTags = skip => { const n = {}; for (const e of state.events) if (e.type === 'journal' && e !== skip) for (const t of e.tags || []) n[t] = (n[t] || 0) + 1; return Object.keys(n).sort((a, b) => n[b] - n[a]); };
 async function jOpenWriter(id, day) {
   const st = jState();
   if (st !== 'open') { goTab('journal');
@@ -4361,8 +4374,10 @@ async function jOpenWriter(id, day) {
   const tk = todayKey(); let d = { day: dayOk(day) && day <= tk ? day : tk, mood: 0, tags: [], title: '', body: '' };
   const old = id ? state.events.find(e => e.id === id && e.type === 'journal') : null;
   if (id && !old) return;
+  if (old && old.quick) { jOpenWriter(null, old.day); return; }   // 幫心情補上內容：當作寫那天的日記
   if (old) { let v; try { v = await jDecrypt(old); } catch (err) { toast('這篇解不開，沒辦法編輯。'); return; } d = { day: old.day, mood: old.mood || 0, tags: old.tags || [], title: v.t, body: v.b }; }
-  else { const dr = jDraft(); if (dr && (dr.body || dr.title) && !day) d = dr; }
+  else { const dr = jDraft(); if (dr && (dr.body || dr.title) && (!day || dr.day === day)) d = dr; const q = quickOf(d.day); if (q) d = { ...d, mood: d.mood || q.mood || 0, tags: d.tags.length ? d.tags : q.tags || [] }; }
+  jw.pick = `${d.day}|${d.mood}|${d.tags}`; jpN = 0;
   const S = compute(); jw.id = old ? old.id : null; jw.scored = new Set(S.journal.scored); if (old && S.journal.scoredBy[old.day] === old.id) jw.scored.delete(old.day);
   jw.sameDay = !old || dayKey(nowISO()) === dayKey(old.ts);
   document.querySelector('.jwv')?.remove();
@@ -4374,6 +4389,7 @@ async function jOpenWriter(id, day) {
       <button class="btn btn-brass" type="submit">存檔</button></div>
     <div class="seg jmoods" role="radiogroup" aria-label="心情">${[1, 2, 3, 4, 5].map(i => `<label style="--dc:var(--m${i})" title="${MOODS[i][1]}"><input type="radio" name="mood" value="${i}" ${d.mood === i ? 'checked' : ''} aria-label="${MOODS[i][1]}"><span>${MOODS[i][0]}</span></label>`).join('')}</div>
     <input class="in jwt" name="title" maxlength="${JOURNAL.titleLen}" placeholder="標題（可以不寫）" value="${esc(d.title)}">
+    <p class="jwp"><button type="button" class="mini" data-act="jprompt">💡 不知道寫什麼？給我題目</button><span id="jwq" role="status"></span></p>
     <textarea class="in jwb" name="body" maxlength="${JOURNAL.maxLen}" placeholder="今天發生了什麼？有什麼感覺？" aria-label="日記內容">${esc(d.body)}</textarea>
     <fieldset class="chips jwtags"><legend>標籤（最多 ${JOURNAL.tags} 個）</legend>${tagOpts.map(t => `<label><input type="checkbox" name="tags" value="${esc(t)}" ${d.tags.includes(t) ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}<input class="in jwnt" name="newtag" maxlength="${JOURNAL.tagLen}" placeholder="+ 新標籤" aria-label="新標籤"></fieldset>
     ${isCouple() ? `<label class="jwshare">${sw('name="share"', !!(old && party.shared.has(old.id)))}<span>💌 分享給${esc(partner()?.name || '另一半')}<small>存檔後對方就看得到這篇的內容，之後可以收回</small></span></label>` : ''}
@@ -4382,6 +4398,48 @@ async function jOpenWriter(id, day) {
   document.body.append(ov); document.body.classList.add('jw-open');
   jwCount(); const b = ov.querySelector('.jwb'); b.focus(); b.setSelectionRange(b.value.length, b.value.length);
 }
+/* ---------- 10 秒日記（build 37） ----------
+   只點心情和標籤的紀錄：journal 事件多一個 quick: 1，內容是加密的空白，心情和標籤跟一般日記一樣是明文。不給分、不算「有紀錄」。
+   之後寫了字會另外存成一篇新的、再刪掉 quick 那筆，不直接改它：別台離線改心情時，才不會把寫好的字蓋掉。
+   日記鎖著時不顯示表情，只有「打開日記」，不會點了卻沒存到；畫面上的「已記下」只看 state.events 裡有沒有。 */
+const quickOf = day => state.events.filter(e => e.type === 'journal' && e.quick && e.day === day).sort((a, b) => tms(b.ts) - tms(a.ts))[0] || null;
+const writtenOn = day => state.events.some(e => e.type === 'journal' && !e.quick && e.day === day);
+function quickRow() {
+  const tk = todayKey(), st = jState(); if (writtenOn(tk)) return '';
+  const ask = (t, b) => `<div class="qm lock"><span>${t}</span><button class="btn btn-ghost btn-sm" data-act="qmopen">${b}</button></div>`;
+  if (st === 'none') return ask('想用一秒記下今天的心情？先設定日記密碼。', '去設定');
+  if (st === 'loading') return '<div class="qm lock"><span>讀取日記中…</span></div>';
+  if (st === 'locked') return ask('🔒 日記在這台裝置還沒打開，現在還不能記心情。', '打開日記');
+  const q = quickOf(tk), tags = q ? [...new Set([...new Set([...jUsedTags(q), ...JTAGS])].slice(0, 12).concat(q.tags || []))] : [];   // 不算今天這筆，點了位置才不會跳
+  const share = isCouple() && state.settings.coupleMood !== false ? `<small>${esc(partner()?.name || '另一半')}看得到你的心情，看不到標籤。</small>` : '';
+  return `<div class="qm"><div class="qmh"><b>${q ? '✓ 今天的心情已記下' : '今天心情如何？'}</b><span class="qms" role="group" aria-label="今天的心情">${[1, 2, 3, 4, 5].map(i => `<button data-act="qmood" data-m="${i}" style="--dc:var(--m${i})" aria-pressed="${q?.mood === i}" aria-label="${MOODS[i][1]}" title="${MOODS[i][1]}">${MOODS[i][0]}</button>`).join('')}</span></div>
+    ${q ? `<div class="jtagf" role="group" aria-label="標籤">${tags.map(t => `<button data-act="qtag" data-tag="${esc(t)}" aria-pressed="${(q.tags || []).includes(t)}">#${esc(t)}</button>`).join('')}</div>
+    <div class="qmf"><button class="mini" data-act="jwrite">再寫幾句</button><button class="mini" data-act="qmdel">拿掉</button></div>` : ''}${share}</div>`;
+}
+async function quickSave(day, ch) {   // ch = { mood, tags }；回傳有沒有真的存到
+  if (jState() !== 'open') { toast('還沒存：日記在這台裝置還沒打開。'); render(); return false; }
+  if (jc.busy) return false; jc.busy = true;
+  try {
+    const id = uid('j'), enc = quickOf(day) ? null : await jSeal(id, { t: '', b: '' }), old = quickOf(day);   // 等加密時別台的可能剛好同步進來：重新看一次
+    const { mood, tags, ...rest } = old || { id, type: 'journal', ts: nowISO(), day, words: 0, quick: 1, enc };
+    const m = ch.mood || mood, t = ch.tags || tags || [], ev = { ...rest, ...(m ? { mood: m } : {}), ...(t.length ? { tags: t } : {}), ...(old ? { editedAt: nowISO() } : {}) };
+    if (!validEvent(ev)) throw new Error('資料格式不對');
+    if (old) state.events[state.events.indexOf(old)] = ev; else addEvent(ev);
+    commit(); return true;
+  } catch (err) { toast(`還沒存：${esc(err && err.message || err)}`); return false; } finally { jc.busy = false; }
+}
+async function quickMood(m) { const had = !!quickOf(todayKey()); if (await quickSave(todayKey(), { mood: m }) && !had) { haptic('tap'); toast('心情記下了。想寫的話，隨時可以再寫幾句。'); } }
+function quickTag(t) {
+  const q = quickOf(todayKey()); if (!q) { render(); return; }
+  const has = (q.tags || []).includes(t), tags = has ? q.tags.filter(x => x !== t) : [...(q.tags || []), t]; if (tags.length > JOURNAL.tags) { toast(`標籤最多 ${JOURNAL.tags} 個。`); return; }
+  quickSave(q.day, { tags });
+}
+function quickDrop(day) { for (const e of state.events.filter(x => x.type === 'journal' && x.quick && x.day === day)) { state.events.splice(state.events.indexOf(e), 1); state.deleted.push(e.id); } }
+const JPROMPTS = ['今天哪一刻最想記住？', '今天有誰讓你覺得溫暖？', '今天吃到什麼好吃的？', '今天學到了什麼？', '今天最累的是什麼事？', '今天有什麼小小的進步？', '今天聽了什麼歌、看了什麼？', '今天有什麼出乎意料的事？',
+  '如果重來一次，今天想改變什麼？', '今天最放鬆的時候在做什麼？', '今天想謝謝誰？', '現在腦中轉個不停的是什麼？', '今天去了哪裡？看到什麼？', '明天最期待什麼？', '今天有什麼好笑的事？', '用三個詞形容今天。',
+  '今天跟誰說了最多話？聊什麼？', '今天有什麼事終於做完了？', '今天的天氣讓你想到什麼？', '想對一年後的自己說什麼？'];
+let jpN = 0;
+function jPrompt() { const q = JPROMPTS[(hashStr(todayKey()) + jpN++) % JPROMPTS.length], b = $('#jwform .jwb'), l = $('#jwq'); if (!b) return; l.textContent = q; b.placeholder = q; b.focus(); }
 function jwCount() {
   const f = $('#jwform'); if (!f) return;
   const d = jFormData(f), w = countWords(`${d.title}\n${d.body}`), tk = todayKey(), y = addDays(tk, -1);
@@ -4400,7 +4458,7 @@ function jwInput() {
   clearTimeout(jDraftT); jDraftT = setTimeout(() => { const f = $('#jwform'); if (f) lsSet(JDRAFT(), JSON.stringify(jFormData(f))); }, 400);
 }
 function jwClose() {
-  const f = $('#jwform'); if (f && !jw.id) { const d = jFormData(f); if (d.body || d.title) { lsSet(JDRAFT(), JSON.stringify(d)); toast('先幫你存成草稿了（只在這台裝置）。'); } }
+  const f = $('#jwform'); if (f && !jw.id) { const d = jFormData(f); if (d.body || d.title) { lsSet(JDRAFT(), JSON.stringify(d)); toast('先幫你存成草稿了（只在這台裝置）。'); } else if ((d.mood || d.tags.length) && `${d.day}|${d.mood}|${d.tags}` !== jw.pick) toast('剛剛選的心情和標籤還沒存。要存的話，再打開按「存檔」。'); }
   clearTimeout(jDraftT); document.querySelector('.jwv')?.remove(); document.body.classList.remove('jw-open');
 }
 function jwAddTag(inp) {
@@ -4410,7 +4468,16 @@ function jwAddTag(inp) {
   inp.insertAdjacentHTML('beforebegin', `<label><input type="checkbox" name="tags" value="${esc(t)}" checked><span>${esc(t)}</span></label>`); jwInput();
 }
 async function jSave(f) {
-  const d = jFormData(f); if (!d.body && !d.title) { toast('還沒寫內容喔。'); return; }
+  const d = jFormData(f);
+  if (!d.body && !d.title) {   // 沒寫字：只存心情和標籤
+    if (jw.id) { toast('內容是空的，沒有存。不要這篇的話，可以在日記分頁刪掉。'); return; }
+    if (!d.mood && !d.tags.length) { toast('還沒寫內容，也還沒選心情。'); return; }
+    if (writtenOn(d.day)) { toast('這天已經有日記了，要改心情請編輯那一篇。'); return; }
+    if (!await quickSave(d.day, { mood: d.mood, tags: d.tags })) return;
+    try { localStorage.removeItem(JDRAFT()); } catch (e) { /* ignore */ }
+    document.querySelector('.jwv')?.remove(); document.body.classList.remove('jw-open');
+    toast(`心情記下了${f.querySelector('[name="share"]')?.checked ? '。沒有寫內容，所以沒有分享日記' : ''}。`); return;
+  }
   const btn = f.querySelector('[type="submit"]');
   await jBusy(btn, async () => {
     const old = jw.id ? state.events.find(e => e.id === jw.id) : null, id = old ? old.id : uid('j');
@@ -4420,7 +4487,7 @@ async function jSave(f) {
     if (old) {   // 同一天內修改會重算字數；之後再改就只改內容，獎勵不變
       const { mood, tags, ...rest } = old, ev = { ...rest, ...extra, enc, words: dayKey(nowISO()) === dayKey(old.ts) ? w : old.words, editedAt: nowISO() };
       state.events[state.events.indexOf(old)] = ev;
-    } else addEvent({ id, type: 'journal', ts: nowISO(), day: d.day, words: w, ...extra, enc });
+    } else { addEvent({ id, type: 'journal', ts: nowISO(), day: d.day, words: w, ...extra, enc }); quickDrop(d.day); }
     jc.plain.set(id, { t: d.title, b: d.body, ct: enc.ct });
     if (!old) try { localStorage.removeItem(JDRAFT()); } catch (e) { /* ignore */ }
     const rect = $('#jwhint')?.getBoundingClientRect(); jw.id = null; document.querySelector('.jwv')?.remove(); document.body.classList.remove('jw-open');
@@ -4434,9 +4501,9 @@ async function jSave(f) {
 }
 /* ---------- 「今天」頁最上面：記生活（日記、影劇、記帳各一格，點了就開始寫） ---------- */
 function lifePanel(S, tk) {
-  const js = state.events.filter(e => e.type === 'journal'), jt = js.filter(e => e.day === tk), y = addDays(tk, -1);
+  const js = state.events.filter(e => e.type === 'journal' && !e.quick), jt = js.filter(e => e.day === tk), y = addDays(tk, -1);
   const ws = new Set(watches().filter(e => e.day === tk).map(watchTitleKey)).size, es = spends().filter(e => e.day === tk), sum = es.reduce((a, e) => a + e.amount, 0);
-  const m = MOODS[jt.filter(e => e.mood).pop()?.mood], words = jt.reduce((a, e) => a + (e.words || 0), 0);
+  const m = MOODS[(jt.filter(e => e.mood).pop() || quickOf(tk))?.mood], words = jt.reduce((a, e) => a + (e.words || 0), 0);
   const tile = (act, icon, name, done, sub, c) => `<button class="life${done ? ' done' : ''}" style="--c:${c}" data-act="${act}"><span class="li" aria-hidden="true">${icon}</span><b>${name}</b><small class="num">${sub}</small></button>`;
   const back = state.jkey && !js.some(e => e.day === y) ? `<button class="mini" data-act="jwrite" data-day="${y}">補寫昨天的日記</button>` : '';
   const run = S.journal.run > 1 ? `日記連續 <b class="num">${S.journal.run}</b> 天` : '';
@@ -4444,7 +4511,7 @@ function lifePanel(S, tk) {
   return `<section class="panel lifep"><h2>記生活</h2><div class="lifes">
       ${tile('jwrite', m ? m[0] : '📔', '日記', jt.length, jt.length ? `${fmt(words)} 字${S.journal.scored.has(tk) ? '' : `・滿 ${JOURNAL.min} 字有獎勵`}` : `+${JOURNAL.xp} XP`, 'var(--life)')}
       ${tile('wwopen', '🎬', '影劇', ws, ws ? `今天 ${ws} 部` : `+${WATCH.xp} XP`, 'var(--hobby)')}
-      ${tile('spopen', '💰', '記帳', es.length, es.length ? (sum ? `今天 $${fmt(sum)}` : '今天沒花錢') : `+${EXPENSE.xp} XP`, 'var(--health)')}</div>
+      ${tile('spopen', '💰', '記帳', es.length, es.length ? (sum ? `今天 $${fmt(sum)}` : '今天沒花錢') : `+${EXPENSE.xp} XP`, 'var(--health)')}</div>${tab === 'today' ? quickRow() : ''}
     ${run || back || memb ? `<p class="lifel">${run}${back}${memb}</p>` : ''}</section>`;
 }
 /* ---------- 「生活 → 時間軸」（build 28） ----------
@@ -4477,17 +4544,18 @@ function sameDayBack(k, n) { const [y, m, d] = k.split('-').map(Number), t = new
 function memories(tk, ix) {
   const c = []; for (let y = 10; y >= 1; y--) c.push([sameDayBack(tk, y * 12), y === 1 ? '去年的今天' : `${y} 年前的今天`]);
   c.push([sameDayBack(tk, 6), '半年前的今天'], [sameDayBack(tk, 3), '三個月前的今天'], [sameDayBack(tk, 1), '上個月的今天'], [addDays(tk, -7), '上週的今天']);
-  return c.filter(([k]) => { const d = ix[k]; return d && (d.journal.length || d.watch.length || d.badges.length); }).map(([k, label]) => ({ k, label }));
+  return c.filter(([k]) => { const d = ix[k]; return d && (d.journal.some(e => !e.quick) || d.watch.length || d.badges.length); }).map(([k, label]) => ({ k, label }));
 }
 function dayCard(k, d, S, label) {
   const [y, m, n] = k.split('-').map(Number), mood = d.journal.filter(e => e.mood).pop()?.mood, open = jState() === 'open', sum = d.expense.reduce((a, e) => a + e.amount, 0), xp = S.days[k]?.xp || 0;
   const chips = [...Object.entries(d.habits).map(([id, c]) => { const h = state.habits.find(x => x.id === id); return h ? `${esc(h.icon)} ${esc(h.name)}${c > 1 ? ` ×${c}` : ''}` : ''; }),
     d.lc ? `🧩 解題 ${d.lc} 次` : '', d.focus ? `🔒 鎖機 ${d.focus} 分` : '', d.crits ? `⚔️ 忍住 ${d.crits} 次` : '', d.share ? '💌 分享了日記' : ''].filter(Boolean);
+  for (const e of d.journal) if (e.quick) for (const t of e.tags || []) chips.push(`#${esc(t)}`);
   const cats = [...new Set(d.expense.filter(e => e.amount).map(e => e.cat))];
   return `<article class="tld"><div class="tlday" ${mood ? `style="--mc:var(--m${mood})"` : ''}><b class="num">${n}</b><small>${WEEK[new Date(y, m - 1, n).getDay()]}</small>${mood ? `<span role="img" aria-label="心情${MOODS[mood][1]}">${MOODS[mood][0]}</span>` : ''}</div>
     <div class="tlc"><div class="tlh"><b>${label ? `${label}・` : ''}${dayLabel(k)}${y !== Number(todayKey().slice(0, 4)) ? `（${y}）` : ''}</b>${xp ? `<span class="dim num">+${fmt(xp)} XP</span>` : ''}</div>
-    ${d.journal.map(e => { const c = jCached(e); return open ? `<div class="jent tlj${c ? '' : ' enc'}" data-jid="${esc(e.id)}" ${c ? 'data-filled="1"' : ''}><h3 class="jt">${c ? esc(c.t) : ''}</h3><p class="jb">${c ? esc(c.b) : '解密中…'}</p></div>` : ''; }).join('')}
-    ${d.journal.length ? `<button class="tlr" data-act="tlj" data-day="${k}">📔 ${open ? '看這天的日記' : `日記 ${fmt(d.journal.reduce((a, e) => a + (e.words || 0), 0))} 字，輸入日記密碼就看得到`} ›</button>` : ''}
+    ${d.journal.filter(e => !e.quick).map(e => { const c = jCached(e); return open ? `<div class="jent tlj${c ? '' : ' enc'}" data-jid="${esc(e.id)}" ${c ? 'data-filled="1"' : ''}><h3 class="jt">${c ? esc(c.t) : ''}</h3><p class="jb">${c ? esc(c.b) : '解密中…'}</p></div>` : ''; }).join('')}
+    ${d.journal.some(e => !e.quick) ? `<button class="tlr" data-act="tlj" data-day="${k}">📔 ${open ? '看這天的日記' : `日記 ${fmt(d.journal.reduce((a, e) => a + (e.words || 0), 0))} 字，輸入日記密碼就看得到`} ›</button>` : ''}
     ${d.watch.map(e => `<div class="tlw">${posterHTML(e.poster, e.media)}<div><b>${esc(e.title)}</b>${esc(watchPart(e))} ${e.with ? '🛋️' : ''}<div>${starsHTML(e.rating)}</div>${e.review ? `<p>${esc(e.review)}</p>` : ''}</div></div>`).join('')}
     ${d.expense.length ? `<button class="tlr" data-act="tle" data-day="${k}">${sum ? `💰 花了 <b class="num">NT$${fmt(sum)}</b> <span aria-hidden="true">${cats.map(c => ECATS[c][0]).join('')}</span> ›` : '🍃 沒花錢'}</button>` : ''}
     ${chips.length ? `<div class="tlchips">${chips.map(c => `<span>${c}</span>`).join('')}</div>` : ''}
@@ -4588,7 +4656,7 @@ function srEntries() {   // 日記以外的：{ day, ts, icon, title, body }；�
   for (const [id, ts] of Object.entries(state.unlocked)) if (ACH_BY_ID[id]) out.push({ day: dayKey(ts), ts: tms(ts), icon: '🏅', title: `徽章：${ACH_BY_ID[id].name}`, body: ACH_BY_ID[id].desc, n: 1 });
   return out;
 }
-const srJournal = (e, v) => ({ day: e.day, ts: tms(e.ts), icon: MOODS[e.mood]?.[0] || '📔', title: v?.t || '日記', body: [v?.b, (e.tags || []).map(t => '#' + t).join(' ')].filter(Boolean).join(' '), n: 1 });
+const srJournal = (e, v) => ({ day: e.day, ts: tms(e.ts), icon: MOODS[e.mood]?.[0] || '📔', title: v?.t || (e.quick ? `心情${MOODS[e.mood]?.[1] || ''}` : '日記'), body: [v?.b, (e.tags || []).map(t => '#' + t).join(' ')].filter(Boolean).join(' '), n: 1 });
 function srOpen() {
   const ov = wwShell('搜尋以前的紀錄'); ov.classList.add('srv'); sr.more = SR_MORE;
   ov.innerHTML = `<div class="jw srw"><div class="jwh"><b>搜尋以前的紀錄</b><button type="button" class="btn btn-ghost" data-act="wwclose">關閉</button></div>
@@ -4610,7 +4678,7 @@ async function srRun() {
       + (hits.length > sr.more ? '<div class="btns" style="margin-top:12px"><button class="btn btn-ghost" data-act="srmore">顯示更多</button></div>' : '');
   };
   const add = (e, v) => { const x = srJournal(e, v); if (srHit(terms, `${x.title} ${x.body}`)) hits.push(x); };
-  const wait = []; for (const e of js) { const c = jCached(e); if (c || !open) add(e, c); else wait.push(e); }
+  const wait = []; for (const e of js) { const c = jCached(e); if (c || !open || e.quick) add(e, c); else wait.push(e); }
   if (!wait.length) { paint(''); return; }
   paint('・正在翻日記…'); let bad = 0;
   for (let i = 0; i < wait.length; i += 50) {   // 分批解密，畫面才不會卡住；又打了新的字就停
@@ -4661,6 +4729,9 @@ function jCalendar(mk, byDay, tk) {
 }
 function jEntryHTML(e, S) {
   const c = jCached(e), m = MOODS[e.mood], r = S.per[e.id];
+  if (e.quick) return `<article class="jent"><div class="jh"><span class="jm" aria-hidden="true">${m ? m[0] : '🏷️'}</span><b>${esc(dayLabel(e.day))}</b><span class="dim">${m ? `心情${m[1]}` : '只有標籤'}</span>
+      ${(e.tags || []).length ? `<span class="jtags">${e.tags.map(t => `#${esc(t)}`).join(' ')}</span>` : ''}
+      <span class="jact"><button class="mini" data-act="jedit" data-id="${esc(e.id)}">寫內容</button><button class="btn-x" data-act="del" data-id="${esc(e.id)}" aria-label="刪除這筆心情" title="刪除">×</button></span></div></article>`;
   return `<article class="jent${c ? '' : ' enc'}" data-jid="${esc(e.id)}" ${c ? 'data-filled="1"' : ''}>
     <div class="jh"><span class="jm" ${m ? `title="${m[1]}"` : 'aria-hidden="true"'}>${m ? m[0] : '📔'}</span><b>${esc(dayLabel(e.day))}</b>
       <span class="dim"><span class="num">${fmt(e.words || 0)}</span> 字${r && r.xp ? `，+${r.xp} XP` : ''}</span>
@@ -4680,14 +4751,14 @@ function viewJournalMine(S) {
   if (jc.newCode) return jCodePanel();
   if (st === 'loading') return '<section class="panel"><p class="empty">讀取日記金鑰…</p></section>';
   if (st === 'locked') return jUnlockPanel();
-  const tk = todayKey(), all = journals(), byDay = {};
+  const tk = todayKey(), all = journals(), byDay = {}, qrow = quickRow();
   for (const e of all) (byDay[e.day] ||= []).push(e);
   const mk = monthKey(jf.month), tags = jUsedTags();
   const list = all.filter(e => (!jf.day || e.day === jf.day) && (!jf.tag || (e.tags || []).includes(jf.tag)));
-  const md = tk.slice(5), ago = all.filter(e => e.day.slice(5) === md && e.day.slice(0, 4) < tk.slice(0, 4));
+  const md = tk.slice(5), ago = all.filter(e => !e.quick && e.day.slice(5) === md && e.day.slice(0, 4) < tk.slice(0, 4));
   const stat = (v, l) => `<div class="stat"><span class="num">${v}</span><small>${l}</small></div>`;
   return `<section class="panel"><div class="rhead"><h2>日記</h2><button class="btn btn-brass" data-act="jwrite">寫日記</button></div>
-      <div class="stats jstats">${stat(fmt(all.length), '篇')}${stat(S.journal.run, '連續天數')}${stat(S.journal.best, '最長連續')}${stat(fmt(S.journal.words), '總字數')}</div></section>
+      <div class="stats jstats">${stat(fmt(all.filter(e => !e.quick).length), '篇')}${stat(S.journal.run, '連續天數')}${stat(S.journal.best, '最長連續')}${stat(fmt(S.journal.words), '總字數')}</div>${qrow}</section>
     ${ago.length ? `<section class="panel"><h2>${tk.slice(0, 4) - ago[0].day.slice(0, 4) === 1 ? '一年前' : '以前'}的今天</h2>${ago.slice(0, 3).map(e => jEntryHTML(e, S)).join('')}</section>` : ''}
     <div class="grid2 jgrid"><section class="panel"><div class="jcalh"><button class="btn-x" data-act="jmon" data-d="1" aria-label="上個月">‹</button><b>${recapLabel(mk)}</b>
         <button class="btn-x" data-act="jmon" data-d="-1" aria-label="下個月" ${jf.month <= 0 ? 'disabled' : ''}>›</button></div>
@@ -6322,6 +6393,11 @@ document.addEventListener('click', e => {
   else if (act === 'del') removeEvent(id);
   else if (act === 'jwrite') jOpenWriter(null, t.dataset.day);
   else if (act === 'jedit') jOpenWriter(id);
+  else if (act === 'qmood') quickMood(Number(t.dataset.m));
+  else if (act === 'qtag') quickTag(t.dataset.tag);
+  else if (act === 'qmdel') { quickDrop(todayKey()); commit(); toast('今天的心情拿掉了。'); }
+  else if (act === 'qmopen') { jf.view = 'mine'; goTab('journal'); }
+  else if (act === 'jprompt') jPrompt();
   else if (act === 'jclose') jwClose();
   else if (act === 'jday') { jf.day = jf.day === t.dataset.day ? '' : t.dataset.day; jf.more = 20; render(); }
   else if (act === 'jtag') { jf.tag = jf.tag === t.dataset.tag ? '' : t.dataset.tag; jf.more = 20; render(); }
@@ -6624,7 +6700,7 @@ async function bootLocal() {
   await loadSession();
   if (cloud.session && bindAccount(myUid(), cloud.session.email || '', 'boot') === 'blocked') { cloudLogout(); toast('讀不到登入帳號，請重新登入雲端同步'); }
   loadParty();
-  await Promise.all([initFS(), refreshGuard(false)]);
+  jState(); await Promise.all([initFS(), refreshGuard(false), within(jc.wait || Promise.resolve(), 300)]);   // 日記金鑰先讀好，「今天」頁第一次畫就知道能不能記心情
   await drainWidgetQueue();   // 在 guardStatus 之後：原生端那時才結算專注、宵禁
 }
 async function fontsReady() {
