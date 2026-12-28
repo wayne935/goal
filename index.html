@@ -789,6 +789,15 @@ textarea.in.jwb{font-family:var(--ff-zh);font-size:17px;line-height:1.75;min-hei
 .tlw p{margin:4px 0 0;color:var(--chalk-dim);line-height:1.6;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .tlchips{display:flex;flex-wrap:wrap;gap:5px}
 .tlchips span{font-size:13.5px;padding:2px 9px;border-radius:99px;background:rgba(255,255,255,.07);color:var(--chalk-dim)}
+.tlann{margin:0;color:var(--rose-hi);font-size:17px}
+.tlx.jent{background:none;border-radius:0;border-left:3px solid var(--rose);padding:0 0 0 10px;margin:0}
+.tlx.jent .jt{margin:2px 0 0}
+.tlx.jent .jb{-webkit-line-clamp:4;margin:2px 0 0}
+.tlx.jent.mine{border-left-color:var(--chalk-dim)}
+.tlx .jh b{color:var(--rose-hi)}
+.tlx.mine .jh b{color:var(--chalk)}
+.tlqa .cpqt{margin:0 0 6px}
+.tlw>div{min-width:0;flex:1}
 .tlb{margin:0;font-size:14.5px;color:var(--chalk-dim)}
 
 /* ---------- 影劇心得（build 24） ---------- */
@@ -1130,7 +1139,7 @@ if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw
    ========================================================= */
 /* 版本號：每次修改這個檔案都要 +1，並同步更新 version.json 的 build。
    Android App 會比對這個數字，有新版就自動下載。 */
-const APP_BUILD = 28;
+const APP_BUILD = 29;
 const LS_KEY = 'goal.v1';
 const TAB_KEY = 'goal.tab';
 /* 手機底部只放 5 個分頁：日記、影劇、徽章牆、紀錄、設定收進「我的」，頁面上方有子分頁 */
@@ -1313,7 +1322,7 @@ const PARTY = { hpPer: 150, dmg: 10, weakDmg: 20, dayMax: 50, heal: 15, v2: '202
   cheerQuest: { xp: 5, coins: 5 }, quest: { xp: 25, coins: { common: 30, rare: 50, epic: 80, legend: 150 } }, push: 8, pull: 59, keep: 60 };   // pull：拉 60 天，隊伍連續天數才算得出來
 /* 情侶隊（build 23，sync/party-v4.sql）：最多 2 人，多了交換日記、每日一問、紀念日、彼此的心情。
    分享日記、回覆對方、回答每日一問各一天給一次獎勵（couple 事件，id 固定是 cp-<act>-<day>） */
-const COUPLE = { size: 2, xp: 5, coins: 3, reply: 500, answer: 300, pull: 60, emojis: ['❤️', '😂', '🥺', '👍', '🤗', '😮'] };
+const COUPLE = { size: 2, xp: 5, coins: 3, reply: 500, answer: 300, pull: 60, deep: 500, emojis: ['❤️', '😂', '🥺', '👍', '🤗', '😮'] };   // deep：看共同時間軸時多拉一些以前的
 const COUPLE_ACTS = { share: ['💌', '分享日記給另一半'], reply: ['💬', '回覆另一半的日記'], answer: ['❓', '回答每日一問'] };
 // 每日一問：照日期挑（兩個人同一題）；答案記題號，之後加題目不會改到以前的答案
 const QUESTIONS = ['今天最想跟對方分享的一件小事是什麼？', '最近一次被對方逗笑是什麼時候？', '如果明天放假一天，你想怎麼跟對方過？', '對方做過最讓你感動的一件事？',
@@ -1360,7 +1369,7 @@ const partyUI = { pick: null, rejectFor: '', chatOpen: false, draft: '', poll: n
 const party = { status: 'off', info: null, members: [], days: {}, cheers: [], raw: null, error: '', busy: false, pushed: '', leaveArm: 0,
   v4: false, kind: 'friends', since: null, exchange: [], replies: [], answers: [], shared: new Set(),   // 情侶隊（build 23）
   v5: false, wTitles: [], wRows: [], wList: [] };   // 一起看的片、想一起看的片單（build 24）
-const cpUI = { drafts: {}, ans: '' };   // 交換日記的回覆、每日一問還沒送出的字（重新整理畫面時保留）
+const cpUI = { drafts: {}, ans: '', only: '' };   // 交換日記的回覆、每日一問還沒送出的字（重新整理畫面時保留）
 const bossMaxHp = (b, L) => Math.round(b.days * BOSS.dayDmg * (1 + 0.5 * (L - 1)));
 function hashStr(str) { let h = 2166136261; for (const ch of str) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
 const hasHabit = id => state.habits.some(h => h.id === id);
@@ -3129,6 +3138,7 @@ function cpNew() {
   return { ents, reps, n: ents.length + reps.length };
 }
 function cpMarkSeen() {
+  if (cpUI.only) return;   // 只看其中一篇時，別篇還沒看到
   const me = myUid(), old = lsGet(EX_SEEN()) || ''; let m = old;
   for (const x of party.exchange) if (x.author !== me && x.upd > m) m = x.upd;
   for (const r of party.replies) if (r.author !== me && r.at > m) m = r.at;
@@ -3154,7 +3164,7 @@ function couplePanel(S, tk) {
         : `<b>${esc(party.info.name)}</b><small>設定在一起的日子，就會幫你們數天數 <button class="mini" data-tab="settings">設定</button></small>`}</div></div>
     <div class="cpmoods">${card('你', mm, esc(mySub))}${p ? card(pn, pd?.mood || 0, esc(pSub)) : '<div class="cpm wait"><span class="cpme" aria-hidden="true">💌</span><div><b>等另一半加入</b><small>到設定複製邀請碼傳給對方</small></div></div>'}</div>
     ${p ? cpQuestionHTML(tk, p) : ''}
-    <div class="btns" style="margin-top:12px"><button class="btn btn-ghost" data-act="cpex">💌 交換日記${nw.n ? ` <b class="cpdot num">${nw.n}</b>` : ''}</button><button class="btn btn-ghost" data-act="jwrite">寫日記</button></div>
+    <div class="btns" style="margin-top:12px"><button class="btn btn-ghost" data-act="cpex">💌 交換日記${nw.n ? ` <b class="cpdot num">${nw.n}</b>` : ''}</button><button class="btn btn-ghost" data-act="cplife">💞 我們的時間軸</button><button class="btn btn-ghost" data-act="jwrite">寫日記</button></div>
     <p class="hint" style="margin:10px 0 0">每天第一次分享日記、回覆另一半、回答每日一問，各 +${COUPLE.xp} XP、+${COUPLE.coins} 代幣。</p></section>`;
 }
 function cpQuestionHTML(tk, p) {
@@ -3243,10 +3253,10 @@ function viewExchange() {
       <form class="xreply" data-entry="${esc(x.id)}" autocomplete="off"><div class="xemos" role="group" aria-label="用表情回覆">${COUPLE.emojis.map(em => `<button type="button" class="xemob" data-act="cpemo" data-id="${esc(x.id)}" data-e="${esc(em)}" aria-label="回覆 ${esc(em)}">${esc(em)}</button>`).join('')}</div>
         <div class="row"><label class="field grow"><span class="sr">回覆</span><input class="in" id="cpr-${esc(x.id)}" name="body" maxlength="${COUPLE.reply}" placeholder="${mine ? '補充一句…' : `回覆${pn}…`}" value="${esc(cpUI.drafts[x.id] || '')}"></label><button class="btn btn-ghost" type="submit">送出</button></div></form></article>`;
   };
-  const list = party.exchange;
+  const one = cpUI.only && party.exchange.find(x => x.id === cpUI.only), list = one ? [one] : party.exchange.slice(0, COUPLE.pull);
   return `<section class="panel couplep"><div class="rhead"><h2>💌 交換日記</h2><button class="btn btn-ghost" data-act="cpsync">重新整理</button></div>
       <p class="hint" style="margin:0">在「我的日記」按「💌 分享」，那一篇會複製一份給${pn}看（這份不加密，可以隨時收回）。每天第一次分享、第一次回覆${pn}各 +${COUPLE.xp} XP、+${COUPLE.coins} 代幣。</p></section>
-    <section class="panel">${list.length ? list.map(item).join('') : `<p class="empty">還沒有交換日記。寫日記時打開「分享給${pn}」，或在「我的日記」按「💌 分享」。</p>`}</section>`;
+    <section class="panel">${one ? '<div class="btns"><button class="btn btn-ghost btn-sm" data-act="cpex">看全部的交換日記</button></div>' : ''}${list.length ? list.map(item).join('') : `<p class="empty">還沒有交換日記。寫日記時打開「分享給${pn}」，或在「我的日記」按「💌 分享」。</p>`}</section>`;
 }
 
 /* ---------- 今日任務 ---------- */
@@ -4311,7 +4321,7 @@ function lifePanel(S, tk) {
 }
 /* ---------- 「生活 → 時間軸」（build 28） ----------
    一天一張卡：日記、影劇、花費、打卡、徽章都從 state.events 整理，不另外存。日記內容跟日記分頁一樣，這台裝置解開了才看得到（fillJournal()）。 */
-const tl = { kind: 'all', month: '', more: 14 };   // 時間軸的篩選（不存）
+const tl = { view: 'me', kind: 'all', us: 'all', month: '', more: 14 };   // 時間軸的篩選（不存）
 function lifeIndex() {
   const o = {}, at = k => o[k] ||= { journal: [], watch: [], expense: [], habits: {}, lc: 0, focus: 0, crits: 0, share: 0, badges: [] };
   for (const e of [...state.events].sort((a, b) => tms(a.ts) - tms(b.ts))) {
@@ -4348,16 +4358,75 @@ function dayCard(k, d, S, label) {
     ${d.badges.length ? `<p class="tlb">🏅 拿到${d.badges.slice(0, 4).map(a => `「${esc(a.name)}」`).join('')}${d.badges.length > 4 ? `等 ${d.badges.length} 個徽章` : ''}</p>` : ''}</div></article>`;
 }
 function viewLife(S) {
+  if (cpLife()) return tlViewSeg() + viewCoupleLife();
   const tk = todayKey(), ix = lifeIndex(), all = Object.keys(ix).filter(k => k <= tk).sort().reverse(), mem = memories(tk, ix).slice(0, 3), months = [...new Set(all.map(k => k.slice(0, 7)))];
   if (tl.month && !months.includes(tl.month)) tl.month = '';
   const keys = all.filter(k => (tl.kind === 'all' || ix[k][tl.kind].length) && (!tl.month || k.slice(0, 7) <= tl.month));
   let mk = ''; const list = keys.slice(0, tl.more).map(k => { const h = k.slice(0, 7) !== mk ? `<h3 class="tlm">${recapLabel(mk = k.slice(0, 7))}</h3>` : ''; return h + dayCard(k, ix[k], S); }).join('');
-  return `${lifePanel(S, tk)}
+  return `${tlViewSeg()}${lifePanel(S, tk)}
     ${mem.length ? `<section class="panel"><h2>💭 以前的今天</h2>${mem.map(x => dayCard(x.k, ix[x.k], S, x.label)).join('')}</section>` : ''}
     <section class="panel"><div class="rhead"><h2>生活時間軸</h2><select class="in tlsel" id="tlmonth" aria-label="跳到哪個月"><option value="">從最近開始</option>${months.map(m => `<option value="${m}" ${tl.month === m ? 'selected' : ''}>${recapLabel(m)}</option>`).join('')}</select></div>
       <div class="seg zh" role="radiogroup" aria-label="只看">${[['all', '全部'], ['journal', '日記'], ['watch', '影劇'], ['expense', '記帳']].map(([v, n]) => `<label style="--dc:var(--chalk)"><input type="radio" name="tlkind" value="${v}" ${tl.kind === v ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div>
       ${list || '<p class="empty">還沒有紀錄。從上面挑一個，記下今天的一件小事。</p>'}
       ${keys.length > tl.more ? '<div class="btns" style="margin-top:14px"><button class="btn btn-ghost" data-act="tlmore">看更早的日子</button></div>' : ''}</section>${state.events.some(e => e.type === 'watch' && e.poster) ? tmdbCredit() : ''}`;
+}
+/* ---------- 「生活 → 時間軸 → 我們的」（build 29，情侶隊） ----------
+   只用雲端上兩個人都讀得到的資料（party 物件：分享的交換日記、都回答了的每日一問、都寫了心得的片、紀念日、分享的心情），
+   這裡不能讀 state.events：私人日記、記帳、沒分享的影劇心得不會混進來，看到的也就是對方看得到的。
+   解鎖規則由 RLS 擋；coupleIndex() 再檢查一次，兩個人都有才放進來。 */
+const cpLife = () => tl.view === 'us' && isCouple();
+const cpDeep = () => isCouple() && (tab === 'life' && tl.view === 'us' || tab === 'journal' && jf.view === 'ex' && !!cpUI.only);
+function cpDeepLoad() { if (cpDeep() && !party.raw?.deep && !party.busy) setTimeout(syncParty, 0); }
+function cpLifeOpen(us) { Object.assign(tl, { view: us ? 'us' : 'me', month: '', more: 14 }); if (us) setTimeout(cpDeepLoad, 0); }
+function tlViewSeg() {
+  if (!isCouple()) return '';
+  return `<div class="seg zh jview" role="radiogroup" aria-label="要看誰的時間軸">${[['me', '我的'], ['us', '💞 我們的']].map(([v, t]) => `<label style="--dc:${v === 'us' ? 'var(--rose)' : 'var(--chalk)'}"><input type="radio" name="tlview" value="${v}" ${(tl.view === 'us') === (v === 'us') ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div>`;
+}
+// 到今天為止的紀念日：第一天、每 100 天、每一年
+function coupleDates(tk) {
+  const s = party.since, o = {}; if (!s || s > tk) return o;
+  o[s] = '在一起的第一天';
+  for (let n = 100, k; (k = addDays(s, n - 1)) <= tk; n += 100) o[k] = `在一起第 ${fmt(n)} 天`;
+  for (let y = 1, k; (k = annivDay(Number(s.slice(0, 4)) + y, s.slice(5))) <= tk; y++) o[k] = `${y} 週年${o[k] ? `，也是${o[k]}` : ''}`;
+  return o;
+}
+function coupleIndex(tk) {
+  const me = myUid(), p = partner(), o = {}, at = k => o[k] ||= { journal: [], watch: [], qa: null, badges: [] }; if (!p) return o;
+  for (const x of party.exchange) if (x.author === me || x.author === p.uid) at(x.day).journal.unshift(x);
+  if (party.v5) for (const w of watchTogether().both) if (w.mine && w.theirs) at(w.mine.day > w.theirs.day ? w.mine.day : w.theirs.day).watch.push(w);
+  for (const a of party.answers) if (a.uid === me) { const b = party.answers.find(z => z.uid === p.uid && z.day === a.day); if (b) at(a.day).qa = { mine: a, theirs: b }; }
+  for (const [k, t] of Object.entries(coupleDates(tk))) at(k).badges.push(t);
+  for (const k of Object.keys(o)) if (k > tk) delete o[k];
+  return o;
+}
+function coupleCard(k, d, label) {
+  const me = myUid(), p = partner(), pn = esc(p.name), [y, m, n] = k.split('-').map(Number), who = u => u === me ? '你' : pn;
+  const mood = u => { const v = party.days[u]?.[k]?.mood; return v ? `<span style="background:var(--m${v})" role="img" aria-label="${who(u)}：心情${MOODS[v][1]}" title="${who(u)}">${MOODS[v][0]}</span>` : ''; };
+  const side = (w, r) => `<div class="wside"><b>${w}</b>${starsHTML(r.rating) || '<span class="dim">沒打分數</span>'}${r.review ? `<p>${esc(r.review)}</p>` : ''}</div>`;
+  return `<article class="tld"><div class="tlday"><b class="num">${n}</b><small>${WEEK[new Date(y, m - 1, n).getDay()]}</small>${mood(me)}${mood(p.uid)}</div>
+    <div class="tlc"><div class="tlh"><b>${label ? `${label}・` : ''}${dayLabel(k)}${y !== Number(todayKey().slice(0, 4)) ? `（${y}）` : ''}</b></div>
+    ${d.badges.map(t => `<p class="tlann">💞 ${t}</p>`).join('')}
+    ${d.journal.map(x => { const c = party.replies.filter(r => r.entry === x.id).length; return `<div class="jent tlx${x.author === me ? ' mine' : ''}"><div class="jh"><b>${who(x.author)}的日記</b>${x.mood ? `<span title="${MOODS[x.mood][1]}">${MOODS[x.mood][0]}</span>` : ''}</div>${x.title ? `<h3 class="jt">${esc(x.title)}</h3>` : ''}<p class="jb">${esc(x.body)}</p>
+      <button class="tlr" data-act="cpone" data-id="${esc(x.id)}">💬 ${c ? `${c} 則回覆` : '看全文和回覆'} ›</button></div>`; }).join('')}
+    ${d.qa ? `<div class="tlqa"><p class="cpqt">❓ ${esc(QUESTIONS[d.qa.mine.qid] || '每日一問')}</p><ul class="cpans"><li><b>你</b><span>${esc(d.qa.mine.body)}</span></li><li><b>${pn}</b><span>${esc(d.qa.theirs.body)}</span></li></ul></div>` : ''}
+    ${d.watch.map(w => `<div class="tlw">${posterHTML(w.t.poster, w.t.media)}<div><b>${esc(w.t.title)}</b>${w.t.media === 'tv' && w.t.season ? ` ${seasonName(w.t.season)}` : ''} 🛋️<div class="wsides">${side('你', w.mine)}${side(pn, w.theirs)}</div></div></div>`).join('')}</div></article>`;
+}
+function viewCoupleLife() {
+  const tk = todayKey(), p = partner(), n = coupleDays(tk);
+  if (!p) return '<section class="panel couplep"><h2>💞 我們的時間軸</h2><p class="hint" style="margin:0">等另一半加入隊伍，你們分享的日記、一起看的片和每日一問就會排在這裡。</p></section>';
+  const pn = esc(p.name), ix = coupleIndex(tk), all = Object.keys(ix).sort().reverse(), mem = memories(tk, ix).slice(0, 3), months = [...new Set(all.map(k => k.slice(0, 7)))], sum = f => all.reduce((a, k) => a + f(ix[k]), 0);
+  if (tl.month && !months.includes(tl.month)) tl.month = '';
+  const has = d => tl.us === 'all' || (tl.us === 'qa' ? !!d.qa : d[tl.us].length > 0), keys = all.filter(k => has(ix[k]) && (!tl.month || k.slice(0, 7) <= tl.month));
+  let mk = ''; const list = keys.slice(0, tl.more).map(k => { const h = k.slice(0, 7) !== mk ? `<h3 class="tlm">${recapLabel(mk = k.slice(0, 7))}</h3>` : ''; return h + coupleCard(k, ix[k]); }).join('');
+  const load = party.raw?.deep ? '' : party.error ? `<p class="hint">以前的內容暫時讀不到：${esc(party.error)}</p>` : '<p class="hint">正在讀取以前的內容…</p>';
+  return `<section class="panel couplep"><div class="cphead"><span class="cpheart" aria-hidden="true">💞</span><div class="cpt">${n ? `<b>在一起第 <span class="num">${fmt(n)}</span> 天</b><small>${esc(annivText(party.since, tk))}</small>` : `<b>你和${pn}</b><small>設定在一起的日子，紀念日就會出現在時間軸 <button class="mini" data-tab="settings">設定</button></small>`}</div></div>
+      <div class="stats"><div class="stat"><span class="num">${sum(d => d.journal.length)}</span><small>交換日記</small></div><div class="stat"><span class="num">${sum(d => d.watch.length)}</span><small>一起看的片</small></div><div class="stat"><span class="num">${sum(d => d.qa ? 1 : 0)}</span><small>每日一問</small></div></div>
+      <p class="hint" style="margin:12px 0 0">🔒 只有你們分享給彼此的內容。沒分享的日記、影劇心得和記帳不會出現在這裡，${pn}也看不到。</p></section>
+    ${mem.length ? `<section class="panel"><h2>💭 以前的今天</h2>${mem.map(x => coupleCard(x.k, ix[x.k], x.label)).join('')}</section>` : ''}
+    <section class="panel"><div class="rhead"><h2>我們的時間軸</h2><select class="in tlsel" id="tlmonth" aria-label="跳到哪個月"><option value="">從最近開始</option>${months.map(m => `<option value="${m}" ${tl.month === m ? 'selected' : ''}>${recapLabel(m)}</option>`).join('')}</select></div>
+      <div class="seg zh" role="radiogroup" aria-label="只看">${[['all', '全部'], ['journal', '日記'], ['watch', '影劇'], ['qa', '問答']].map(([v, t]) => `<label style="--dc:var(--rose)"><input type="radio" name="tluskind" value="${v}" ${tl.us === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div>
+      ${load}${list || (load ? '' : `<p class="empty">這裡還是空的。分享一篇日記給${pn}，或一起回答今天的問題。</p>`)}
+      ${keys.length > tl.more ? '<div class="btns" style="margin-top:14px"><button class="btn btn-ghost" data-act="tlmore">看更早的日子</button></div>' : ''}</section>${party.wTitles.some(t => t.poster) ? tmdbCredit() : ''}`;
 }
 const monthsAgo = k => { const [y, m] = todayKey().split('-').map(Number), [a, b] = k.split('-').map(Number); return Math.max(0, (y - a) * 12 + m - b); };
 /* ---------- 「生活 → 日記」 ---------- */
@@ -5150,18 +5219,18 @@ const partyApi = {   // 測試時可以在 Console 換成假資料：window.__go
   createKind: (name, dn, kind) => sbRest('rpc/goal_create_party_kind', { method: 'POST', body: JSON.stringify({ p_name: name, p_display_name: dn, p_kind: kind }) }),
   setKind: kind => sbRest('rpc/goal_set_party_kind', { method: 'POST', body: JSON.stringify({ p_kind: kind }) }),
   setSince: day => sbRest('rpc/goal_set_party_since', { method: 'POST', body: JSON.stringify({ p_since: day || null }) }),
-  pullExchange: () => sbRest(`goal_exchange?select=id,author,entry_id,day,mood,title,body,created_at,updated_at&order=created_at.desc&limit=${COUPLE.pull}`),
+  pullExchange: (n = COUPLE.pull) => sbRest(`goal_exchange?select=id,author,entry_id,day,mood,title,body,created_at,updated_at&order=created_at.desc&limit=${n}`),
   myShared: me => sbRest(`goal_exchange?select=entry_id&author=eq.${me}&limit=5000`),
   share: row => sbRest('goal_exchange?on_conflict=author,entry_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(row) }),
   unshare: (me, entry) => sbRest(`goal_exchange?author=eq.${me}&entry_id=eq.${encodeURIComponent(entry)}`, { method: 'DELETE' }),
   pullReplies: ids => sbRest(`goal_exchange_replies?select=id,entry,author,body,emoji,created_at&entry=in.(${ids.join(',')})&order=created_at.asc`),
   reply: (entry, body, emoji) => sbRest('goal_exchange_replies', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ entry, body, ...(emoji ? { emoji } : {}) }) }),
   delReply: id => sbRest(`goal_exchange_replies?id=eq.${id}`, { method: 'DELETE' }),
-  pullAnswers: since => sbRest(`goal_daily_answers?select=user_id,day,qid,body,created_at&day=gte.${since}`),
+  pullAnswers: since => sbRest(`goal_daily_answers?select=user_id,day,qid,body,created_at&day=gte.${since}&order=day.desc&limit=1000`),
   answer: (pid, day, qid, body) => sbRest('goal_daily_answers', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ party_id: pid, day, qid, body }) }),
   // build 24（sync/party-v5.sql）一起看的片、想一起看的片單
   watchTitles: () => sbRest('rpc/goal_watch_titles', { method: 'POST', body: '{}' }),
-  watchPull: () => sbRest(`goal_watch_together?select=user_id,media,tmdb,season,title,year,poster,rating,review,day,created_at,updated_at&order=created_at.desc&limit=${WATCH.pull}`),
+  watchPull: (n = WATCH.pull) => sbRest(`goal_watch_together?select=user_id,media,tmdb,season,title,year,poster,rating,review,day,created_at,updated_at&order=created_at.desc&limit=${n}`),
   watchShare: row => sbRest('goal_watch_together?on_conflict=user_id,media,tmdb,season', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(row) }),
   watchUnshare: (me, media, tmdb, season) => sbRest(`goal_watch_together?user_id=eq.${me}&media=eq.${media}&tmdb=eq.${tmdb}&season=eq.${season}`, { method: 'DELETE' }),
   listPull: () => sbRest(`goal_watchlist?select=id,added_by,media,tmdb,title,year,poster,created_at&order=created_at.desc&limit=${WATCH.list}`),
@@ -5237,7 +5306,7 @@ function applyParty(raw) {   // raw 是雲端原樣的資料（也存在 localSt
   party.raw = raw;
 }
 // 對方分享的日記、回覆、每日一問的答案、一起看的心得只放在記憶體，不存進 localStorage
-function saveParty() { const { exchange, replies, answers, wRows, ...keep } = party.raw || {}; lsSet(PARTY_LS, JSON.stringify({ owner: myUid(), status: party.status, raw: keep })); }
+function saveParty() { const { exchange, replies, answers, wRows, deep, ...keep } = party.raw || {}; lsSet(PARTY_LS, JSON.stringify({ owner: myUid(), status: party.status, raw: keep })); }
 function loadParty() {
   let o = null; try { o = JSON.parse(lsGet(PARTY_LS)); } catch (e) { /* ignore */ }
   if (!o || !myUid() || o.owner !== myUid()) return;
@@ -5296,14 +5365,18 @@ async function syncParty() {
   }
   party.busy = false;
   if (h32([party.status, party.raw, party.error, state.events.length]) !== before) { checkUnlocks(); render(QUIET); }
+  if (!party.error) cpDeepLoad();   // 同步到一半才打開共同時間軸：再拉一次以前的
 }
 async function pullCouple(raw, me, tk) {
-  [raw.exchange, raw.myShared, raw.answers] = await Promise.all([partyApi.pullExchange(), partyApi.myShared(me), partyApi.pullAnswers(addDays(tk, -1))]);
-  const ids = (Array.isArray(raw.exchange) ? raw.exchange : []).map(x => x && x.id).filter(uuidOk);
-  raw.replies = ids.length ? await partyApi.pullReplies(ids) : [];
+  const deep = cpDeep();   // 只有在看共同時間軸時才拉以前的；每次同步都整份重拉，對方收回的就會消失
+  [raw.exchange, raw.myShared, raw.answers] = await Promise.all([partyApi.pullExchange(deep ? COUPLE.deep : COUPLE.pull), partyApi.myShared(me), partyApi.pullAnswers(deep ? '2000-01-01' : addDays(tk, -1))]);
+  const ids = (Array.isArray(raw.exchange) ? raw.exchange : []).map(x => x && x.id).filter(uuidOk), parts = [];
+  for (let i = 0; i < ids.length; i += COUPLE.pull) parts.push(ids.slice(i, i + COUPLE.pull));   // 分批問，網址才不會太長
+  raw.replies = (await Promise.all(parts.map(a => partyApi.pullReplies(a)))).flat();
   // build 24 的資料表：還沒執行 party-v5.sql 時略過，一起看的片和片單自動隱藏
-  try { [raw.wTitles, raw.wRows, raw.wList] = await Promise.all([partyApi.watchTitles(), partyApi.watchPull(), partyApi.listPull()]); raw.v5 = true; }
+  try { [raw.wTitles, raw.wRows, raw.wList] = await Promise.all([partyApi.watchTitles(), partyApi.watchPull(deep ? COUPLE.deep : WATCH.pull), partyApi.listPull()]); raw.v5 = true; }
   catch (e) { if (!partyMissing(e) && e.code !== '42703') throw e; raw.v5 = false; }
+  raw.deep = deep;
 }
 // 收到的加油變成本機的 cheer 事件；id 固定，換裝置或重複拉取都不會重複入帳
 function ingestCheers(me) {
@@ -6076,7 +6149,9 @@ document.addEventListener('click', e => {
   else if (act === 'jcopy') navigator.clipboard?.writeText(jc.newCode).then(() => toast('複製好了，記得貼到安全的地方。'), () => toast('沒辦法複製，請手動抄下來。'));
   else if (act === 'jcodeok') { jc.newCode = ''; render(); }
   else if (act === 'jlock') jLock();
-  else if (act === 'cpex') { jf.view = 'ex'; goTab('journal'); }
+  else if (act === 'cpex') { cpUI.only = ''; jf.view = 'ex'; goTab('journal'); }
+  else if (act === 'cpone') { cpUI.only = id; jf.view = 'ex'; goTab('journal'); }
+  else if (act === 'cplife') { cpLifeOpen(true); goTab('life'); }
   else if (act === 'cpshare') cpShare(id, t);
   else if (act === 'cpunshare') cpUnshare(id, t);
   else if (act === 'cpemo') cpReply(id, '', t.dataset.e, t);
@@ -6265,7 +6340,9 @@ document.addEventListener('change', e => {
   else if (t.name === 'recapm') { recapOffset = Number(t.value) ? 1 : 0; render(); }
   else if (t.name === 'minutes' && t.closest('#groupopen')) { group.min = Number(t.value) || 25; t.closest('.fmins').querySelectorAll('.chipbtn').forEach(l => l.classList.toggle('on', l.contains(t))); }
   else if (t.name === 'prepw') { partyRep.off = Number(t.value) ? 1 : 0; render(); }
-  else if (t.name === 'jview') { jf.view = t.value === 'ex' ? 'ex' : 'mine'; render(); }
+  else if (t.name === 'jview') { cpUI.only = ''; jf.view = t.value === 'ex' ? 'ex' : 'mine'; render(); }
+  else if (t.name === 'tlview') { cpLifeOpen(t.value === 'us'); render(); }
+  else if (t.name === 'tluskind') { tl.us = ['journal', 'watch', 'qa'].includes(t.value) ? t.value : 'all'; tl.more = 14; render(); }
   else if (t.name === 'tlkind') { tl.kind = ['journal', 'watch', 'expense'].includes(t.value) ? t.value : 'all'; tl.more = 14; render(); }
   else if (t.id === 'tlmonth') { tl.month = t.value; tl.more = 14; render(); }
   else if (t.name === 'wmedia') { wf.media = t.value === 'movie' || t.value === 'tv' ? t.value : 'all'; wf.more = WATCH.more; render(); }
