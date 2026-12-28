@@ -37,6 +37,8 @@
 
 - **記帳（build 27）**：獎勵只看「那天有沒有記」、跟金額無關（記「沒花錢」也給），不要改成跟金額掛勾。數字在 `expenseStats()`（`S.expense`），每月預算是 `settings.budget`（`validSettings()` 檢查），進度在 `budgetInfo()`。金額和備註不能放進 `partyDayRows()` 或可以分享的回顧圖。記帳畫面借用 `wwShell()`，分類按鈕本身是 submit（`spSave(f, e.submitter)`），表單第一顆是看不見的 submit，擋掉按 Enter 亂存。「今天」頁最上面的 `lifePanel()` 是日記、影劇、記帳的入口。
 
+- **生活時間軸（build 28）**：`viewLife()`，`lifeIndex()` 每次從 `state.events` 整理成一天一筆（不另外存），`dayCard()` 畫一張卡，`memories()` 找以前的今天（有日記、影劇或徽章才算，月底沒有同一天就跳過）。日記內容用 `.jent[data-jid]` 交給 `fillJournal()` 解密。新增生活類事件時要加進 `lifeIndex()` 和 `dayCard()`。
+
 ## 寫程式的慣例
 - 照現有風格：緊湊的單行函式、`$()`、模板字串產生 HTML、`data-act` 事件委派（click / submit / change 都在檔案最後）。
 - **所有顯示在畫面上的文字都要經過 `esc()`**；所有外部資料（inbox、貼上、備份、雲端）都要經過 `validXxx()`。這是 build 3 資安修正的重點，不要退步。
@@ -44,7 +46,7 @@
 - 選項的寫法：只有開 / 關用 `sw(attrs, on)` 開關（讀 `t.checked`）；2～4 個短選項用 `.seg` 分段按鈕（中文字加 `zh`）；長清單才用 `<select class="in">`（已用 `base-select` 美化，不支援的瀏覽器退回原生）。
 - 字體：`--ff-zh` 是 Nunito（英文）→ 昭源甜圓（中文），數字 `--ff-num` 是 Barlow Condensed。
 - 「今天」頁（`viewToday()`）：新面板要包進 `slot(順序, html)`，手機一欄時照順序排；一次性的提示寫成一行的 `.note` 放進 `.notes`，不要再做整塊的 callout 把打卡格往下擠。
-- 顏色用 `:root` 的 CSS 變數；手機版斷點是 720px，手機底部分頁列是 5 個（日記、影劇、記帳、徽章牆、紀錄、設定收在「我的」，`ME_TABS`，400px 以下子分頁只留文字），桌面是 10 個（900px 以下只留文字）；新增分頁前先想能不能收進「我的」。
+- 顏色用 `:root` 的 CSS 變數；手機版斷點是 720px，手機底部分頁列是 5 個（今天、生活、惡習、題單、我的），`GROUPS` 把時間軸 / 日記 / 影劇 / 記帳收進「生活」、徽章牆 / 商店 / 紀錄 / 設定收進「我的」，桌面是 11 個（1180px 以下只留文字）；切分頁一律用 `goTab(id)`；新增分頁前先想能不能收進這兩組。
 - 動畫都要尊重 `reducedMotion()`；音效用 `chime(kind)`，震動用 `haptic(kind)`。
 
 ## 怎麼測試
@@ -55,6 +57,7 @@
 - 原生程式在雲端可以做編譯檢查：從 GitHub raw 下載 `Reginer/aosp-android-jar` 的 `android-36/android.jar`，Capacitor 類別寫幾個空殼，`javac -cp android.jar` 編譯 `com/wayne/goal/*.java`（Google Maven 連不到，不能跑 Gradle）。空殼要跟真的 Capacitor 一樣：`JSObject.fromJSONObject()` 會丟 checked `JSONException`，呼叫的地方都要包 try-catch（build 9 的 `guardStatus()` 漏了，空殼又沒丟例外，所以一直沒抓到）。
 - 測隊伍時把 `__goal.partyApi` 的方法換成回傳假資料的函式，再呼叫 `__goal.syncParty()`。
 - 測記帳：`node sync/test/spend-test.mjs`（不連網路，約 15 秒）。
+- 測時間軸和回憶：`node sync/test/life-test.mjs`。
 - 測影劇：雲端 session 連不到 TMDB（api.themoviedb.org、image.tmdb.org 都被擋），用 Playwright 的 `route` 攔 `…supabase.co/functions/v1/tmdb?path=…` 回假的搜尋結果（記得放幾筆壞資料：person、`javascript:` 海報、`<img onerror>` 片名），`image.tmdb.org` 回一張假圖。代轉函式本身用 `node sync/test/tmdb-function-test.mjs` 測。
 - 改了 SQL 可以在本機測：雲端環境有 PostgreSQL 16，建一個假的 `auth` schema（`auth.users`、用 `request.jwt.claim.sub` 實作 `auth.uid()`）和 `anon` / `authenticated` 角色，再 `set role authenticated` 模擬不同使用者。
 - 測多天的邏輯：改 localStorage 的 `goal.v1`（例如把 Boss 的 `createdAt` 或事件的 `ts` 往前調）後重新整理。測完 `localStorage.clear()`。

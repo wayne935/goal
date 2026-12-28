@@ -1,6 +1,6 @@
 # 接下來要實作的事
 
-> 更新：2026-12-29　｜　目前網頁 build 27，原生 NATIVE_VERSION 6（`version.json` 的 minNative 6）
+> 更新：2026-12-29　｜　目前網頁 build 28，原生 NATIVE_VERSION 6（`version.json` 的 minNative 6）
 > 先讀 `CLAUDE.md`（架構、發佈規則、測試方法）。設計理由與研究依據在 `PLAN.md` 第 8 節。
 
 ## 目前狀態
@@ -76,5 +76,9 @@
   - 已知取捨：設定還是整份比新舊，兩台同時離線改不同的設定時，後改的那台會贏；同一個等級只慶祝一次（刪掉紀錄再升回來不會重播）。
 
 - **build 27 記帳與「記生活」入口（2026-12-29，PLAN 11.4）**：`expense` 事件、`EXPENSE` / `ECATS`、`lifePanel()`（取代原本的 `journalPanel()`）、`viewSpend()`、`settings.budget`。測試 `node sync/test/spend-test.mjs`。
-  - 已知取捨：只記支出、不記收入；分類固定 11 個；每日任務沒有加「記帳」（加進 `QUEST_POOL` 要給還沒到的 `since`，等上線日期確定再加）；build 26 以前的 App 看不懂 `expense`，更新後會自己補回來，但那台裝置改設定時會把每月預算拿掉。
-  - **下一步**：PLAN 第 12 節的改進清單，從「生活時間軸」開始。
+  - 已知取捨：只記支出、不記收入；分類固定 11 個；每日任務沒有加「記帳」（加進 `QUEST_POOL` 要給還沒到的 `since`，等上線日期確定再加）；build 26 以前的 App 看不懂 `expense`，更新後會自己補回來。
+  - **下一步**：PLAN 第 12 節的改進清單。
+
+- **build 28 生活時間軸（2026-12-29，PLAN 11.5）**：`GROUPS` / `goTab()`、`viewLife()`、`lifeIndex()`、`memories()`、`dayCard()`。測試 `node sync/test/life-test.mjs`；記帳的兩台裝置測試加在 `sync/test/sync-two-devices-test.mjs`。
+  - 已知取捨：回憶不含只有打卡或花費的日子；日記分頁自己的「一年前的今天」還留著。
+  - **下一步**：情侶隊的共同時間軸（PLAN 第 12 節第 4 項），再來是「今天」頁瘦身。
