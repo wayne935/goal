@@ -2,6 +2,7 @@
 // 需要 playwright。不會連到真的 Supabase，用的是假帳號。
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const file = process.argv[2] || fileURLToPath(new URL('../../index.html', import.meta.url));
@@ -13,7 +14,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 // jsonb 會把欄位照「長度、字母」重排
 const jsonb = v => Array.isArray(v) ? v.map(jsonb) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort((a, b) => a.length - b.length || (a < b ? -1 : 1)).map(k => [k, jsonb(v[k])])) : v;
 class Cloud {
-  constructor() { this.events = new Map(); this.meta = null; this.clock = Date.now(); this.posts = 0; this.delay = 0; }
+  constructor() { this.events = new Map(); this.meta = null; this.clock = Date.now(); this.posts = 0; this.delay = 0; this.maxRows = 1000; }
   now() { this.clock = Math.max(this.clock + 1, Date.now()); return new Date(this.clock).toISOString(); }
   put(e, deleted = false) { this.events.set(e.id, { id: e.id, data: deleted ? {} : jsonb(e), deleted, updated_at: this.now() }); }
   async handle(route) {
@@ -22,9 +23,10 @@ class Cloud {
     if (u.pathname.endsWith('/token')) return json({ access_token: 'x.' + Buffer.from(JSON.stringify({ sub: UID })).toString('base64') + '.x', refresh_token: 'r', expires_in: 36000, user: { id: UID, email: 'test@example.com' } });
     const t = u.pathname.split('/').pop();
     if (t === 'goal_events' && req.method() === 'GET') {
-      const since = (u.searchParams.get('updated_at') || '').replace('gt.', '');
-      const rows = [...this.events.values()].filter(r => !since || Date.parse(r.updated_at) > Date.parse(since)).sort((a, b) => a.updated_at < b.updated_at ? -1 : 1);
-      const o = Number(u.searchParams.get('offset')) || 0, out = rows.slice(o, o + 1000).map(r => ({ ...r }));
+      const q = u.searchParams, since = (q.get('updated_at') || '').replace('gt.', ''), gt = (q.get('id') || '').replace('gt.', ''), ord = q.get('order') || '', dir = ord.startsWith('updated_at.desc') ? -1 : 1, key = ord.startsWith('id') ? 'id' : 'updated_at';
+      const rows = [...this.events.values()].filter(r => (!since || Date.parse(r.updated_at) > Date.parse(since)) && (!gt || r.id > gt)).sort((a, b) => (a[key] < b[key] ? -1 : 1) * dir);
+      const o = Number(q.get('offset')) || 0, out = rows.slice(o, o + Math.min(this.maxRows, Number(q.get('limit')) || 1000)).map(r => ({ ...r }));
+      this.onGet?.(rows.length);
       if (this.delay) await sleep(this.delay);
       return json(out);
     }
@@ -135,6 +137,56 @@ const both = async (a, b) => { await a.sync(); await b.sync(); await a.sync(); a
   const c = new Cloud(); const pc = await device(c, { state: { version: 1, events: [custom('a', 10, 10, 30)]} }); await pc.open();
   const bad = await pc.run(() => { const out = []; for (const t of ['today', 'problems', 'journal', 'watch', 'badges', 'boss', 'shop', 'history', 'settings']) { tab = t; render(); if (document.querySelector('#view').textContent.includes('這一頁顯示不出來')) out.push(t); } return out; });
   ok('分頁正常', bad.length === 0, bad); await pc.ctx.close(); }
+
+{ console.log('\n— 整份核對：翻頁途中別台刪除、雲端一頁給得比較少');
+  const c = new Cloud(); for (let i = 0; i < 1300; i++) c.put(custom('e' + String(i).padStart(4, '0'), 1, 1, 48 + i / 100)); const pc = await device(c); await pc.open();
+  c.maxRows = 300; let hit = 0;
+  c.onGet = n => { if (hit++ === 2) for (let i = 0; i < 50; i++) c.put({ id: 'e' + String(i).padStart(4, '0') }, true); };
+  const p = c.posts; await pc.run(() => syncNow(true)); await pc.sync(); await pc.sync();
+  const a = await pc.get(), alive = [...c.events.values()].filter(r => !r.deleted).length;
+  ok('刪掉的沒有復活、其他的沒有不見', a.n === 1250 && alive === 1250, [a.n, alive]);
+  ok('沒有重推任何紀錄', c.posts - p <= 1, c.posts - p); await pc.ctx.close(); }
+
+let oldHtml = ''; try { oldHtml = execFileSync('git', ['show', 'd17cb6d:index.html'], { cwd: fileURLToPath(new URL('.', import.meta.url)), maxBuffer: 1e8 }).toString(); } catch (e) { console.log('（找不到 build 25，跳過新舊並存的測試）'); }
+/* 隨機操作：每一步都記下「應該有哪些紀錄」，最後兩台和雲端都要跟它一樣。舊版同步途中打卡會弄丟紀錄（已知），所以舊版那台只在同步之間操作 */
+async function fuzz(seed, mixed) {
+  let x = seed; const rnd = n => (x = (x * 1103515245 + 12345) % 2147483648) % n;
+  const c = new Cloud(), pc = await device(c), ph = await device(c, mixed ? { page: oldHtml } : {}), want = new Set(), dead = [];
+  await pc.open(); await ph.open(); await both(pc, ph);
+  for (let i = 0; i < 45; i++) {
+    const useOld = rnd(2), d = useOld ? ph : pc, live = !mixed || !useOld, op = rnd(10);
+    const act = async () => {
+      const have = (await d.get()).ids.filter(id => want.has(id));
+      if (op < 5) { const id = `s${seed}-${i}`; want.add(id); await d.run(e => { addEvent(e); commit(); }, custom(id, 1 + rnd(9), 1 + rnd(9), rnd(200))); }
+      else if (op < 7 && have.length) { const id = have[rnd(have.length)]; want.delete(id); dead.push(id); await d.run(id => { window.undo = state.events.find(e => e.id === id); removeEvent(id); }, id); if (rnd(3) === 0 && !mixed) { if (rnd(2)) await d.sync(); want.add(id); await d.run(id => { state.deleted = state.deleted.filter(y => y !== id); state.events.push(window.undo); commit(); }, id); } }
+      else if (op === 7) await d.run(v => { state.habits[0].coins = v; touchMeta(); addEvent({ id: 'hb' + v + '-' + Date.now(), type: 'habit', habit: state.habits[0].id, ts: nowISO(), source: 'manual' }); state.events.pop(); save(); }, 1 + rnd(50));
+    };
+    if (live && rnd(3) === 0) { c.delay = 60; const s = d.sync(); await sleep(rnd(60)); await act(); await s; c.delay = 0; } else await act();
+    // 刪除要先同步出去，另一台才不會在還不知道的情況下對同一筆動手
+    await (rnd(2) ? pc : ph).sync(); if (op >= 5) { await d.sync(); await both(pc, ph); }
+  }
+  if (mixed) { await both(pc, ph); ph.html = html; await ph.open(); }
+  await both(pc, ph); const [a, b] = await both(pc, ph), w = [...want].sort(), cl = [...c.events.values()].filter(r => !r.deleted).map(r => r.id).sort();
+  const eq = (p, q) => JSON.stringify(p) === JSON.stringify(q), p = c.posts; await both(pc, ph);
+  ok(`${mixed ? '新舊並存再升級' : '兩台新版'}，隨機操作（${seed}）：紀錄、代幣都一樣`, eq(a.ids, w) && eq(b.ids, w) && eq(cl, w) && a.coins === b.coins && a.xp === b.xp && c.posts === p,
+    { want: w.length, a: a.n, b: b.n, cloud: cl.length, coins: [a.coins, b.coins], extra: a.ids.filter(i => !want.has(i)), miss: w.filter(i => !a.ids.includes(i) || !b.ids.includes(i)), posts: c.posts - p });
+  await pc.ctx.close(); await ph.ctx.close();
+}
+console.log('\n— 隨機操作');
+await Promise.all([11, 22, 33].map(s => fuzz(s, false)).concat(oldHtml ? [44, 55, 66].map(s => fuzz(s, true)) : []));
+
+if (oldHtml) { console.log('\n— 一台新版、一台還是舊版');
+  const c = new Cloud(), pc = await device(c, { page: oldHtml }), ph = await device(c, { page: oldHtml }); await pc.open(); await ph.open();
+  await pc.run(() => { state.habits[0].coins = 40; touchMeta(); logHabit(state.habits.find(h => logMode(h) !== 'focus').id); }); await both(pc, ph);
+  const before = await pc.get(); await pc.dismiss(); pc.html = html; await pc.open(); let [a, b] = await both(pc, ph);
+  ok('電腦先更新：代幣不變、兩台一樣', a.coins === before.coins && b.coins === a.coins, [before.coins, a.coins, b.coins]);
+  await ph.run(() => { state.habits[0].coins = 45; touchMeta(); save(); }); await up(ph, 'o'); await pc.dismiss(); [a, b] = await both(pc, ph);
+  ok('舊版改設定、打卡，新版收得到', a.coins === b.coins && a.habits[0].coins === 45 && a.n === b.n, [a.coins, b.coins]);
+  await up(pc, 'n'); await pc.run(() => { state.habits[0].coins = 12; touchMeta(); removeEvent('o-0'); }); [a, b] = await both(pc, ph);
+  ok('新版改設定、刪除，舊版收得到', a.coins === b.coins && b.habits[0].coins === 12 && !b.ids.includes('o-0'), [a.coins, b.coins]);
+  const p = c.posts; for (let i = 0; i < 4; i++) await both(pc, ph); ok('不會互相一直重推', c.posts - p <= 2, c.posts - p);
+  ph.html = html; await ph.open(); [a, b] = await both(pc, ph); ok('手機也更新後還是一樣', a.coins === b.coins && a.n === b.n && !b.ids.includes('o-0'), [a.coins, b.coins]);
+  await pc.ctx.close(); await ph.ctx.close(); }
 
 ok('Console 沒有錯誤', errors.length === 0, errors);
 await browser.close(); console.log(`\n${pass} 通過，${fail} 失敗`); process.exit(fail ? 1 : 0);
