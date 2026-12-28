@@ -589,6 +589,7 @@ details.bcat[open] .shelf{display:none}
 .rvhead .num{font-size:17px}
 .rvhead .btns{margin-left:auto}
 .rvhead .btn{padding:3px 13px;font-size:18px}
+.cwsum{margin:12px 0 0;font-size:17px}.cwl{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:12px}.cwl li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px}.cwl p{margin:2px 0 0;overflow-wrap:anywhere}.cwl .mini{margin-top:6px}.cwtalk{margin:16px 0 0;padding-top:12px;border-top:1.5px dashed var(--chalk-faint)}
 .rvhead .btn:disabled{opacity:.35;cursor:default}
 .stats.rv{grid-template-columns:repeat(4,1fr);margin-top:14px}
 .catbar{display:flex;height:14px;border-radius:7px;overflow:hidden;margin-top:18px;background:rgba(0,0,0,.24)}
@@ -1178,7 +1179,7 @@ if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw
    ========================================================= */
 /* 版本號：每次修改這個檔案都要 +1，並同步更新 version.json 的 build。
    Android App 會比對這個數字，有新版就自動下載。 */
-const APP_BUILD = 38;
+const APP_BUILD = 39;
 const LS_KEY = 'goal.v1';
 const TAB_KEY = 'goal.tab';
 /* 手機底部只放 5 個分頁：日記、影劇、徽章牆、紀錄、設定收進「我的」，頁面上方有子分頁 */
@@ -3311,6 +3312,7 @@ function coupleNotes(tk) {
   if (n > 0) { const t = annivText(party.since, tk); if (t.startsWith('今天')) out.push(`<div class="note cpnote"><span>💞 ${t.replace('今天是', `今天是你們在一起的`)}</span></div>`); }
   const nw = cpNew();
   if (nw.n) out.push(`<div class="note cpnote"><span>💌 ${pn}${nw.ents.length ? `分享了 ${nw.ents.length} 篇日記` : ''}${nw.ents.length && nw.reps.length ? '，還' : ''}${nw.reps.length ? `回了 ${nw.reps.length} 則` : ''}給你。</span><span class="btns"><button class="btn btn-brass btn-sm" data-act="cpex">看看</button></span></div>`);
+  const w = coupleWeekNote(tk); if (w) out.push(w);
   return out;
 }
 function couplePanel(S, tk) {
@@ -4569,7 +4571,7 @@ function memories(tk, ix) {
   return c.filter(([k]) => { const d = ix[k]; return d && (d.journal.some(e => !e.quick) || d.watch.length || d.badges.length); }).map(([k, label]) => ({ k, label }));
 }
 function dayCard(k, d, S, label) {
-  const [y, m, n] = k.split('-').map(Number), mood = d.journal.filter(e => e.mood).pop()?.mood, open = jState() === 'open', sum = d.expense.reduce((a, e) => a + e.amount, 0), xp = S.days[k]?.xp || 0;
+  const [y, m, n] = k.split('-').map(Number), moods = d.journal.filter(e => e.mood), mood = (moods.filter(e => !e.quick).pop() || moods.at(-1))?.mood, open = jState() === 'open', sum = d.expense.reduce((a, e) => a + e.amount, 0), xp = S.days[k]?.xp || 0;
   const chips = [...Object.entries(d.habits).map(([id, c]) => { const h = state.habits.find(x => x.id === id); return h ? `${esc(h.icon)} ${esc(h.name)}${c > 1 ? ` ×${c}` : ''}` : ''; }),
     d.lc ? `🧩 解題 ${d.lc} 次` : '', d.focus ? `🔒 鎖機 ${d.focus} 分` : '', d.crits ? `⚔️ 忍住 ${d.crits} 次` : '', d.share ? '💌 分享了日記' : ''].filter(Boolean);
   for (const e of d.journal) if (e.quick) for (const t of e.tags || []) chips.push(`#${esc(t)}`);
@@ -4603,7 +4605,7 @@ function viewLife(S) {
 const cpLife = () => tl.view === 'us' && isCouple();
 const cpDeep = () => isCouple() && (tab === 'life' && tl.view === 'us' || tab === 'journal' && jf.view === 'ex' && !!cpUI.only);
 function cpDeepLoad() { if (cpDeep() && !party.raw?.deep && !party.busy) setTimeout(syncParty, 0); }
-function cpLifeOpen(us) { Object.assign(tl, { view: us ? 'us' : 'me', month: '', more: 14 }); if (us) setTimeout(cpDeepLoad, 0); }
+function cpLifeOpen(us) { cw.off = null; Object.assign(tl, { view: us ? 'us' : 'me', month: '', more: 14 }); if (us) setTimeout(cpDeepLoad, 0); }
 function tlViewSeg() {
   if (!isCouple()) return '';
   return `<div class="seg zh jview" role="radiogroup" aria-label="要看誰的時間軸">${[['me', '我的'], ['us', '💞 我們的']].map(([v, t]) => `<label style="--dc:${v === 'us' ? 'var(--rose)' : 'var(--chalk)'}"><input type="radio" name="tlview" value="${v}" ${(tl.view === 'us') === (v === 'us') ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div>`;
@@ -4637,6 +4639,38 @@ function coupleCard(k, d, label) {
     ${d.qa ? `<div class="tlqa"><p class="cpqt">❓ ${esc(QUESTIONS[d.qa.mine.qid] || '每日一問')}</p><ul class="cpans"><li><b>你</b><span>${esc(d.qa.mine.body)}</span></li><li><b>${pn}</b><span>${esc(d.qa.theirs.body)}</span></li></ul></div>` : ''}
     ${d.watch.map(w => `<div class="tlw">${posterHTML(w.t.poster, w.t.media)}<div><b>${esc(w.t.title)}</b>${w.t.media === 'tv' && w.t.season ? ` ${seasonName(w.t.season)}` : ''} 🛋️<div class="wsides">${side('你', w.mine)}${side(pn, w.theirs)}</div></div></div>`).join('')}</div></article>`;
 }
+/* 我們的一週（build 39）：只從 coupleIndex() 整理，沒有新的資料，也不上傳任何東西。
+   只說「你們一起」做了什麼：數字一律兩個人合計，不能分開算誰寫了幾篇、誰沒寫。 */
+const CW_SEEN = 'goal.cwSeen', cw = { off: null }, CW_TALK = ['這週哪一刻最想再來一次？', '下週想一起做的一件小事是什麼？', '這週有什麼想跟對方說聲謝謝的？', '這週最好笑的事是哪一件？', '下週找一個晚上，一起做點什麼好？', '這週有什麼還沒聊完、想接著聊的？'];
+function coupleWeek(ix, wk) {
+  const me = myUid(), p = partner(), o = { journal: [], watch: [], qa: [], badges: [], happy: [] };
+  for (let i = 0; i < 7; i++) { const k = addDays(wk, i), d = ix[k];
+    if (d) { for (const x of d.journal) o.journal.push({ k, x }); for (const w of d.watch) o.watch.push({ k, w }); if (d.qa) o.qa.push({ k, q: d.qa }); for (const t of d.badges) o.badges.push({ k, t }); }
+    if (party.days[me]?.[k]?.mood >= 4 && party.days[p.uid]?.[k]?.mood >= 4) o.happy.push(k); }   // 兩個人那天都開心才提，其他的不說
+  o.n = o.journal.length + o.watch.length + o.qa.length + o.badges.length + o.happy.length; return o;
+}
+function coupleWeekPanel(ix, tk) {
+  const now = weekStart(tk), keys = Object.keys(ix).sort(), first = keys.length ? weekStart(keys[0]) : now, maxOff = Math.max(1, Math.round(daysBetween(first, now) / 7));
+  if (cw.off == null) cw.off = !coupleWeek(ix, now).n && coupleWeek(ix, addDays(now, -7)).n ? 1 : 0;   // 這週才剛開始：先看上週的
+  cw.off = Math.min(cw.off, maxOff); const wk = addDays(now, -7 * cw.off), o = coupleWeek(ix, wk), md = k => k.slice(5).split('-').map(Number).join('/'), pn = esc(partner().name);
+  const parts = [o.journal.length && `分享了 <b class="num">${o.journal.length}</b> 篇日記`, o.qa.length && `一起回答了 <b class="num">${o.qa.length}</b> 個問題`, o.watch.length && `一起看了 <b class="num">${o.watch.length}</b> 部片`].filter(Boolean);
+  const pick = [...o.journal].sort((a, b) => b.x.body.length - a.x.body.length)[0], qa = o.qa.at(-1), li = (icon, k, html) => `<li><span aria-hidden="true">${icon}</span><div><small class="dim">${dayLabel(k)}</small>${html}</div></li>`;
+  const items = [...o.badges.map(b => li('💞', b.k, `<p>${b.t}</p>`)), o.happy.length ? li('😄', o.happy.at(-1), `<p>你們兩個都很開心${o.happy.length > 1 ? `，這週有 <b class="num">${o.happy.length}</b> 天這樣` : ''}。</p>`) : '',
+    pick ? li('📔', pick.k, `<p>${pick.x.title ? `<b>${esc(pick.x.title)}</b><br>` : ''}${esc(pick.x.body.replace(/\s+/g, ' ').slice(0, 70))}${pick.x.body.length > 70 ? '…' : ''}</p><button class="mini" data-act="cpone" data-id="${esc(pick.x.id)}" data-w="1">再看一次</button>`) : '',
+    qa ? li('❓', qa.k, `<p><b>${esc(QUESTIONS[qa.q.mine.qid] || '每日一問')}</b><br>你：${esc(qa.q.mine.body)}<br>${pn}：${esc(qa.q.theirs.body)}</p>`) : '',
+    ...o.watch.slice(-3).map(({ k, w }) => li('🎬', k, `<p>一起看了<b>${esc(w.t.title)}</b></p>`))].filter(Boolean);
+  const load = cw.off > 0 && !party.raw?.deep && !party.error;
+  const empty = load ? '正在讀取以前的內容…' : cw.off ? '這週過得比較安靜，也很好。' : '這週的回憶還在路上。晚上一起回答今天的問題，就會出現在這裡。';
+  return `<section class="panel couplep cwp"><div class="rvhead"><h2>${cw.off === 0 ? '我們的這一週' : cw.off === 1 ? '我們的上一週' : `我們的 ${cw.off} 週前`}</h2><span class="dim num">${md(wk)} – ${md(addDays(wk, 6))}</span>
+      <span class="btns"><button class="btn btn-ghost" data-act="cwprev" ${cw.off >= maxOff ? 'disabled' : ''} aria-label="看前一週">‹</button><button class="btn btn-ghost" data-act="cwnext" ${cw.off === 0 ? 'disabled' : ''} aria-label="看後一週">›</button></span></div>
+    ${o.n ? `${parts.length ? `<p class="cwsum">你們${parts.join('、')}。</p>` : ''}<ul class="cwl">${items.join('')}</ul><p class="cwtalk">💬 一起聊聊：${CW_TALK[hashStr('cw:' + wk) % CW_TALK.length]}</p>` : `<p class="empty">${empty}</p>`}</section>`;
+}
+// 週一、週二提醒可以一起看上週的，看過或按掉就不再出現
+function coupleWeekNote(tk) {
+  const wk = weekStart(tk), last = addDays(wk, -7); if (daysBetween(wk, tk) > 1 || !partner() || lsGet(CW_SEEN) === last || !coupleWeek(coupleIndex(tk), last).n) return '';
+  return '<div class="note cpnote"><span>💞 上週的回憶整理好了，找時間一起看看。</span><span class="btns"><button class="btn btn-brass btn-sm" data-act="cwopen">看看</button><button class="btn-x" data-act="cwhide" aria-label="先不看" title="先不看">×</button></span></div>';
+}
+const cwSeen = () => lsSet(CW_SEEN, addDays(weekStart(todayKey()), -7));
 function viewCoupleLife() {
   const tk = todayKey(), p = partner(), n = coupleDays(tk);
   if (!p) return '<section class="panel couplep"><h2>💞 我們的時間軸</h2><p class="hint" style="margin:0">等另一半加入隊伍，你們分享的日記、一起看的片和每日一問就會排在這裡。</p></section>';
@@ -4648,6 +4682,7 @@ function viewCoupleLife() {
   return `<section class="panel couplep"><div class="cphead"><span class="cpheart" aria-hidden="true">💞</span><div class="cpt">${n ? `<b>在一起第 <span class="num">${fmt(n)}</span> 天</b><small>${esc(annivText(party.since, tk))}</small>` : `<b>你和${pn}</b><small>設定在一起的日子，紀念日就會出現在時間軸 <button class="mini" data-tab="settings">設定</button></small>`}</div></div>
       <div class="stats"><div class="stat"><span class="num">${sum(d => d.journal.length)}</span><small>交換日記</small></div><div class="stat"><span class="num">${sum(d => d.watch.length)}</span><small>一起看的片</small></div><div class="stat"><span class="num">${sum(d => d.qa ? 1 : 0)}</span><small>每日一問</small></div></div>
       <p class="hint" style="margin:12px 0 0">🔒 只有你們分享給彼此的內容。沒分享的日記、影劇心得和記帳不會出現在這裡，${pn}也看不到。</p></section>
+    ${coupleWeekPanel(ix, tk)}
     ${mem.length ? `<section class="panel"><h2>💭 以前的今天</h2>${mem.map(x => coupleCard(x.k, ix[x.k], x.label)).join('')}</section>` : ''}
     <section class="panel"><div class="rhead"><h2>我們的時間軸</h2><select class="in tlsel" id="tlmonth" aria-label="跳到哪個月"><option value="">從最近開始</option>${months.map(m => `<option value="${m}" ${tl.month === m ? 'selected' : ''}>${recapLabel(m)}</option>`).join('')}</select></div>
       <div class="seg zh" role="radiogroup" aria-label="只看">${[['all', '全部'], ['journal', '日記'], ['watch', '影劇'], ['qa', '問答']].map(([v, t]) => `<label style="--dc:var(--rose)"><input type="radio" name="tluskind" value="${v}" ${tl.us === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div>
@@ -5385,7 +5420,7 @@ function sessionUid(s) {
   try { const sub = JSON.parse(atob(String(s.access_token).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub; return uuidOk(sub) ? sub : ''; } catch (e) { return ''; }
 }
 const STASH = k => `${LS_KEY}@${k}`;
-const SEEN_KEYS = () => [SKILL_SEEN, SBOSS_SEEN, LV_SEEN, QUEST_SEEN, WEEK_SEEN, BOSS_SEEN, CONTRACT_SEEN, FREEZE_SEEN, PARTY_SEEN, CONTRACT_SKIP];
+const SEEN_KEYS = () => [SKILL_SEEN, SBOSS_SEEN, LV_SEEN, QUEST_SEEN, WEEK_SEEN, BOSS_SEEN, CONTRACT_SEEN, FREEZE_SEEN, PARTY_SEEN, CONTRACT_SKIP, CW_SEEN];
 function takeStash(k) {
   let raw = null; try { raw = JSON.parse(localStorage.getItem(STASH(k))); localStorage.removeItem(STASH(k)); } catch (e) { /* ignore */ }
   return raw && Array.isArray(raw.events) ? raw : null;
@@ -5621,7 +5656,8 @@ function partyDayRows(S, v4 = false, moodOn = false) {
       xp: share ? clamp(Math.round(d?.xp || 0), 0, 5000) : null, streak: share && i === 0 ? S.streak : null, ...(v4 ? { mood: moods[k] || null } : {}) };
   });
 }
-function dayMoods() { const o = {}, t = {}; for (const e of state.events) if (e.type === 'journal' && e.mood && tms(e.ts) >= (t[e.day] || 0)) { o[e.day] = e.mood; t[e.day] = tms(e.ts); } return o; }
+// 一天一個心情：寫了內容的日記優先（別台離線時點的 quick 可能比較晚同步進來），再看時間
+function dayMoods() { const o = {}, t = {}, at = e => tms(e.ts) + (e.quick ? 0 : 1e14); for (const e of state.events) if (e.type === 'journal' && e.mood && at(e) >= (t[e.day] || 0)) { o[e.day] = e.mood; t[e.day] = at(e); } return o; }
 async function syncParty() {
   const me = myUid();
   if (!cloud.session || !me || party.busy) return;
@@ -6473,6 +6509,10 @@ document.addEventListener('click', e => {
   else if (act === 'pstar') { const p = state.problems[t.dataset.slug]; if (p) { setProblem(p.slug, { starred: !p.starred }); render(); } }
   else if (act === 'pdel') { const p = state.problems[t.dataset.slug]; if (p) { setProblem(p.slug, { removed: true }); render();
     toast(`已從題單移除「${esc(p.title)}」`, { label: '復原', fn: () => { setProblem(p.slug, { removed: false }); render(); } }); } }
+  else if (act === 'cwopen') { cwSeen(); cpLifeOpen(true); cw.off = 1; goTab('life'); }
+  else if (act === 'cwhide') { cwSeen(); render(); }
+  else if (act === 'cwprev') { cw.off = (cw.off || 0) + 1; render(); }
+  else if (act === 'cwnext') { cw.off = Math.max(0, (cw.off || 0) - 1); render(); }
   else if (act === 'wprev') { reviewOffset++; render(); }
   else if (act === 'wnext') { reviewOffset = Math.max(0, reviewOffset - 1); render(); }
   else if (act === 'submitted') { const ev = state.events.find(x => x.id === id); if (ev) { ev.leetcode_submitted = true; commit(); toast(`已標記「${esc(eventTitle(ev))}」在 LeetCode 官方通過`); } }
