@@ -87,6 +87,7 @@ button{cursor:pointer}
 .tab .ti{font-size:17px}
 .tab span{white-space:nowrap}
 @media (min-width:721px) and (max-width:1020px){.tab{padding:10px 9px 12px;font-size:16px;gap:5px}}
+@media (min-width:721px) and (max-width:900px){.tab{padding:10px 8px 12px}.tab .ti{display:none}}   /* 10 個分頁：窄視窗只留文字 */
 .tab-me,.subtabs{display:none}
 .subtabs{background:rgba(0,0,0,.24);border-radius:12px;padding:4px;gap:4px;margin:0 0 16px}
 .subtabs button{flex:1;background:none;border:0;border-radius:9px;padding:8px 6px;color:var(--chalk-dim);font-size:15px;font-weight:700;white-space:nowrap}
@@ -106,7 +107,7 @@ main{padding-bottom:60px}
 .grid2{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:22px;align-items:start}
 .grid2>div>.panel:last-child{margin-bottom:0}
 .grid2+.panel{margin-top:22px}
-@media (max-width:960px){.grid2{grid-template-columns:1fr}.grid2>div>.panel:last-child{margin-bottom:22px}}
+@media (max-width:960px){.grid2{grid-template-columns:1fr;gap:0}.grid2>div>.panel:last-child{margin-bottom:22px}.grid2+.panel{margin-top:0}}   /* 一欄時間距只靠面板自己的 margin，不要加倍 */
 
 /* ---------- habits ---------- */
 .habits{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:10px}
@@ -953,7 +954,7 @@ code.k{font-family:ui-monospace,Consolas,monospace;font-size:13.5px;background:r
   .mini::after,.btn-x::after{content:"";position:absolute;inset:-8px -5px}
   .mini{font-size:14px;padding:3px 9px}
 }
-@media (max-width:720px){.quests:has(.stamp)>.hint{padding-right:120px}}
+@media (max-width:720px){.quests:has(.stamp)>.hint{padding-right:120px}#cform .row>.grow{flex-basis:100%}#cform .row>.field:not(.grow){flex:1}}
 /* ---------- celebrations: overlay ---------- */
 #overlay{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:24px;overflow:hidden;
   background:radial-gradient(ellipse 80% 70% at 50% 45%,rgba(20,48,40,.86),rgba(4,14,11,.94));-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}

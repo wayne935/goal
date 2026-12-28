@@ -1,5 +1,5 @@
 {
-  "build": 26,
+  "build": 27,
   "minNative": 6,
   "files": [
     "index.html",
@@ -10,5 +10,5 @@
     "icons/icon-maskable-512.png",
     "icons/apple-touch-icon.png"
   ],
-  "notes": "修正手機和電腦代幣數量不同；升級、徽章、Boss 畫面看過一次，其他裝置就不再跳；新手機登入不會蓋掉雲端設定"
+  "notes": "新增記帳：打金額、點分類就存好，有每月預算；「今天」頁最上面可以直接記日記、影劇、記帳；手機版面更緊湊"
 }
