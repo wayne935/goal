@@ -18,7 +18,7 @@
 :root{
   --felt:#24473d; --felt-deep:#183129; --felt-hi:#2f5a4d; --felt-hi2:#376657;
   --brass:#d6a243; --brass-hi:#f6dc93; --brass-lo:#7f5d1c;
-  --chalk:#efe8d6; --chalk-dim:#aebdaf; --chalk-faint:rgba(239,232,214,.16);
+  --chalk:#efe8d6; --chalk-dim:#c2cfc1; --chalk-faint:rgba(239,232,214,.16);
   --code:#e0583f; --health:#33b09e; --research:#5b82e6; --life:#e6b43a; --hobby:#b07ad6;
   --pewter:#55675f;
   --ff-zh:"Nunito","Chiron GoRound TC","Microsoft JhengHei","PingFang TC","Noto Sans CJK TC",sans-serif;   /* 英文用 Nunito，中文自動落到甜圓 */
@@ -122,7 +122,7 @@ main{padding-bottom:60px}
 .pips{display:flex;gap:3px;flex-wrap:wrap;margin-top:6px}
 .pips i{width:8px;height:8px;border-radius:50%;background:rgba(0,0,0,.28)}
 .pips i.on{background:var(--c)}
-.habit.full{opacity:.62}
+.habit.full{opacity:.8}
 .habit.full .hr{color:var(--chalk)}
 
 /* ---------- forms ---------- */
@@ -311,7 +311,7 @@ details.bcat[open] .shelf{display:none}
 .ticket .act{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;border-top:1.5px dashed rgba(43,42,28,.25);margin-top:10px;padding-top:10px}
 .ticket .btn-x{color:#7b7559}
 .ticket .btn-x:hover{background:rgba(0,0,0,.08);color:#2b2a1c}
-.ticket .short{font-size:14px;color:#7b6a3e}
+.ticket .short{font-size:14px;color:#63532a}
 .ticket.freeze{background:#d9ebf2}
 .rhead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .rhead h2{margin:0}
@@ -534,7 +534,7 @@ details.bcat[open] .shelf{display:none}
 .bact{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
 .bact .in{flex:1 1 100%;padding:8px 10px}
 .bact .btn-brass{flex:1;white-space:nowrap}
-.bact small{font-size:14px;opacity:.65;margin-left:8px}
+.bact small{font-size:14px;opacity:.9;margin-left:8px}
 .boss.hit .bico{animation:bhit .5s cubic-bezier(.36,.07,.19,.97)}
 @keyframes bhit{15%{transform:translateX(-7px) rotate(-10deg) scale(.92);filter:brightness(2.2)}45%{transform:translateX(6px) rotate(6deg)}75%{transform:translateX(-2px)}}
 .boss.hit .hp{animation:hpflash .5s}
@@ -996,6 +996,8 @@ code.k{font-family:ui-monospace,Consolas,monospace;font-size:13.5px;background:r
   .mini,.btn-x{position:relative}
   .mini::after,.btn-x::after{content:"";position:absolute;inset:-8px -5px}
   .mini{font-size:14px;padding:3px 9px}
+  .btn,.pbtn{min-height:38px}
+  button.counter{min-height:40px}
 }
 @media (max-width:720px){.quests:has(.stamp)>.hint{padding-right:120px}#cform .row>.grow{flex-basis:100%}#cform .row>.field:not(.grow){flex:1}}
 /* ---------- celebrations: overlay ---------- */
@@ -1149,7 +1151,7 @@ if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw
    ========================================================= */
 /* 版本號：每次修改這個檔案都要 +1，並同步更新 version.json 的 build。
    Android App 會比對這個數字，有新版就自動下載。 */
-const APP_BUILD = 30;
+const APP_BUILD = 31;
 const LS_KEY = 'goal.v1';
 const TAB_KEY = 'goal.tab';
 /* 手機底部只放 5 個分頁：日記、影劇、徽章牆、紀錄、設定收進「我的」，頁面上方有子分頁 */
@@ -1583,9 +1585,11 @@ function migrate(st) {
 }
 let state = migrate(loadState());
 
+let saveWarned = false;
 function save() {
   state.updatedAt = nowISO();
-  try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
+  try { localStorage.setItem(LS_KEY, JSON.stringify(state)); saveWarned = false; }
+  catch (e) { console.warn('save', e); if (!saveWarned) { saveWarned = true; toast('這台裝置的空間滿了，剛剛的紀錄還沒存進來。先不要關掉這一頁，到「設定」匯出備份，或連上網路讓它同步。'); } }
   scheduleFileSave();
   if (typeof scheduleCloudSync === 'function') scheduleCloudSync();
 }
@@ -2500,6 +2504,7 @@ let historyDays = 21;
 const QUIET = Symbol('quiet'); let shownHTML = '', shownTab = '';
 function render(mode) {
   const S = compute(), chatFocus = document.activeElement?.id === 'pchatin', keepId = /^(cpr-|cpans$)/.test(document.activeElement?.id || '') ? document.activeElement.id : '';
+  const fk = focusKey(document.activeElement);
   if (typeof pushWidget === 'function') { pushWidget(); pushGuard(); }
   applyTheme(S); renderHeader(S); renderTabs();
   const v = $('#view');
@@ -2520,8 +2525,26 @@ function render(mode) {
   if (keepId) { const i = document.getElementById(keepId); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
   if (pendingStamp && tab === 'today') requestAnimationFrame(playStamp);
   if (chatFocus) { const i = $('#pchatin'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
+  if (!dialogBox()) focusBack(fk);
   const cl = $('#pchatlist'); if (cl) { cl.scrollTop = cl.scrollHeight; chatMarkSeen(); }
 }
+/* 鍵盤：重畫會把按到一半的按鈕換掉，畫完把焦點放回同一顆（文字欄位不處理，手機才不會一直跳出鍵盤） */
+const FOCUSABLE = 'button,a[href],input,select,textarea,summary';
+function focusKey(el) {
+  el = el && el.closest && el.closest('button,a[href],summary,select,input[type=radio],input[type=checkbox]'); if (!el || !el.closest('#view,#tabs,#hdr')) return null;
+  const q = el.id ? '#' + CSS.escape(el.id) : el.tagName.toLowerCase() + [...el.attributes].filter(a => (a.name.startsWith('data-') && a.name !== 'data-on') || a.name === 'name' || (a.name === 'value' && el.type === 'radio')).map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join('');
+  return { q, tab, i: [...document.querySelectorAll(q)].indexOf(el) };
+}
+function focusBack(k) { if (!k || k.tab !== tab || (document.activeElement && document.activeElement !== document.body)) return; const a = document.querySelectorAll(k.q), el = a[k.i] || a[a.length - 1]; if (el) el.focus({ preventScroll: true }); }
+const dialogBox = () => { const o = $('#overlay'); return o && !o.hidden ? o : [...document.querySelectorAll('.imgview,.wwv,.jwv')].pop() || null; };
+let lastPress = null;   // 打開對話框前按的那一顆，關掉後焦點回到它
+document.addEventListener('click', e => { if (!dialogBox()) lastPress = focusKey(e.target) || lastPress; }, true);
+new MutationObserver(ms => { if (!dialogBox() && ms.some(m => [...m.removedNodes].some(n => n.getAttribute && n.getAttribute('role') === 'dialog'))) focusBack(lastPress); }).observe(document.body, { childList: true });
+document.addEventListener('keydown', e => {   // 對話框打開時，Tab 只在裡面繞
+  if (e.key !== 'Tab') return; const box = dialogBox(); if (!box) return;
+  const f = [...box.querySelectorAll(FOCUSABLE)].filter(x => !x.disabled && x.tabIndex >= 0 && x.getClientRects().length), i = f.indexOf(document.activeElement); if (!f.length) return;
+  if (i < 0 || (e.shiftKey ? i === 0 : i === f.length - 1)) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
+});
 let hdrPrev = null;
 function renderHeader(S) {
   const pct = Math.round(S.into / S.need * 100);
@@ -3546,7 +3569,7 @@ function viewSettings(S) {
         : st === 'needs-permission' ? `<button class="btn btn-brass" data-act="regrant">繼續讀取資料夾</button><button class="btn btn-ghost" data-act="unlink">忘記這個資料夾</button>` : `<button class="btn btn-brass" data-act="link">連結 Goal 資料夾</button>`}</div>
       ${fs.errors.length ? `<ul class="errlist">${fs.errors.slice(-4).map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</section>
     <section class="panel"><h2>貼上 AI 判定</h2><p class="hint">把 AI 回覆整段貼進來也可以，會自動找出裡面的 JSON。</p>
-      <textarea class="in" id="paste" placeholder='{"type":"leetcode","problem":{"title":"Two Sum","difficulty":"easy"},"verdict":"accepted"}'></textarea>
+      <textarea class="in" id="paste" aria-label="貼上判題結果" placeholder='{"type":"leetcode","problem":{"title":"Two Sum","difficulty":"easy"},"verdict":"accepted"}'></textarea>
       <div class="btns" style="margin-top:12px"><button class="btn btn-brass" data-act="paste">匯入</button></div></section>
   </div><div>
     <section class="panel"><h2>偏好</h2>
@@ -3722,7 +3745,7 @@ function showNextCelebration() {
   const ov = $('#overlay'), box = $('#unlock');
   const c = celebrations[0];
   if (!c) {
-    ov.hidden = true; ov.classList.remove('in');
+    ov.hidden = true; ov.classList.remove('in'); focusBack(lastPress);
     const cv = $('#fx'); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
     return;
   }
@@ -4565,7 +4588,7 @@ const wf = { media: 'all', more: WATCH.more, togMore: 6 };   // 影劇分頁的�
 const tmdbApi = {   // 測試時可以在 Console 換成假資料：window.__goal.tmdbApi.search = async q => ({ results: [...] })
   async get(path, params = {}) {
     const tok = await sbToken();
-    const r = await fetch(`${SB.url}/functions/v1/tmdb?${new URLSearchParams({ path, language: 'zh-TW', ...params })}`, { headers: { apikey: SB.key, Authorization: `Bearer ${tok}` } });
+    const r = await netFetch(`${SB.url}/functions/v1/tmdb?${new URLSearchParams({ path, language: 'zh-TW', ...params })}`, { headers: { apikey: SB.key, Authorization: `Bearer ${tok}` } });
     if (!r.ok) { const err = new Error(`TMDB ${r.status}`); err.status = r.status; try { err.code = String((await r.json()).error || ''); } catch (e) { /* not JSON */ } throw err; }
     return r.json();
   },
@@ -4881,7 +4904,7 @@ async function cwShare(e) {
     const p = partner(), done = p && party.wTitles.some(t => t.uid === p.uid && wItem(t) === wItem(e));
     if (done) toast(`🛋️ 揭曉了！去看看${esc(p.name)}給幾顆星。`, { label: '去看看', fn: () => goTab('watch') });
     await syncParty();
-  } catch (err) { toast(`一起看的心得沒有傳出去：${esc(partyErr(err))}`); }
+  } catch (err) { toast(`一起看的心得還沒傳出去：${esc(partyErr(err))}`, { label: '再傳一次', fn: () => cwShare(e) }); }
 }
 async function cwUnshare(e, quiet) {
   const me = myUid(); if (!me || !party.info || !e.tmdb) return;
@@ -4936,17 +4959,22 @@ async function loadSession() {
   }
   if (cloud.session) cloud.status = 'idle';
 }
+function lsSession() { try { return JSON.parse(localStorage.getItem(SB_SESSION)); } catch (e) { return null; } }
 function saveSession(s) {
   cloud.session = s;
   try { s ? localStorage.setItem(SB_SESSION, JSON.stringify(s)) : localStorage.removeItem(SB_SESSION); } catch (e) { /* ignore */ }
   if (IS_NATIVE) nat('setSession', { session: s }).catch(() => {});
 }
+// 連不上（沒網路、太久沒回應）和「伺服器說不行」要分開：連不上的 e.net 是 true，只要稍後再試，不能當成登入過期
+const NET = { wait: 60000, msg: '現在連不上網路，等一下再試' };
+const netErr = () => Object.assign(new Error(NET.msg), { net: true });
+async function netFetch(url, opt) { try { return await fetch(url, { signal: AbortSignal.timeout ? AbortSignal.timeout(NET.wait) : undefined, ...opt }); } catch (e) { console.warn('net', e); throw netErr(); } }
 async function sbAuth(grant, body) {
-  const r = await fetch(`${SB.url}/auth/v1/token?grant_type=${grant}`, { method: 'POST', headers: { apikey: SB.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const r = await netFetch(`${SB.url}/auth/v1/token?grant_type=${grant}`, { method: 'POST', headers: { apikey: SB.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
     const msg = j.error_description || j.msg || j.message || '';
-    throw new Error(/invalid login credentials/i.test(msg) ? 'Email 或密碼不對' : msg || `登入失敗（${r.status}）`);
+    throw Object.assign(new Error(/invalid login credentials/i.test(msg) ? 'Email 或密碼不對' : msg || `登入失敗（${r.status}）`), { status: r.status });
   }
   return { access_token: j.access_token, refresh_token: j.refresh_token,
     expires_at: j.expires_at || Math.floor(Date.now() / 1000) + (j.expires_in || 3600),
@@ -4959,20 +4987,24 @@ async function sbToken() {
     try { const r = await nat('refreshSession'); cloud.session = r.session; try { localStorage.setItem(SB_SESSION, JSON.stringify(r.session)); } catch (e) { /* ignore */ } return r.session.access_token; }
     catch (e) { const m = String(e && e.message || e); if (/expired|not logged in/.test(m)) { saveSession(null); cloud.status = 'off'; throw new Error('登入已過期，請重新登入'); } throw e; }
   }
+  const other = lsSession();   // 另一個視窗可能剛換過：直接用它的，不要拿舊的再換一次
+  if (other && other.uid === s.uid && other.email === s.email && other.expires_at > s.expires_at && other.expires_at - 60 > Date.now() / 1000) { cloud.session = other; return other.access_token; }
+  // 伺服器明確說不能用（400 / 401 / 403）才登出；網路不穩、伺服器忙線都留著登入狀態，下次再換
   try { saveSession(await sbAuth('refresh_token', { refresh_token: s.refresh_token })); }
-  catch (e) { if (navigator.onLine) { saveSession(null); cloud.status = 'off'; throw new Error('登入已過期，請重新登入'); } throw e; }
+  catch (e) { if (e.status === 400 || e.status === 401 || e.status === 403) { saveSession(null); cloud.status = 'off'; throw new Error('登入已過期，請重新登入'); } throw e; }
   return cloud.session.access_token;
 }
 async function sbRest(path, opt = {}, retry = true) {
   const tok = await sbToken();
-  const r = await fetch(`${SB.url}/rest/v1/${path}`, { ...opt, headers: { apikey: SB.key, Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json', ...(opt.headers || {}) } });
+  const r = await netFetch(`${SB.url}/rest/v1/${path}`, { ...opt, headers: { apikey: SB.key, Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json', ...(opt.headers || {}) } });
   if (r.status === 401 && retry) { cloud.session.expires_at = 0; return sbRest(path, opt, false); }
   if (!r.ok) {
     const t = await r.text().catch(() => ''), err = new Error(`雲端回應 ${r.status}：${t.slice(0, 140)}`);
     err.status = r.status; try { const j = JSON.parse(t); err.code = String(j.code || ''); err.sbMsg = String(j.message || ''); } catch (e) { /* not JSON */ }
     throw err;
   }
-  const txt = await r.text(); return txt ? JSON.parse(txt) : null;
+  let txt; try { txt = await r.text(); } catch (e) { throw netErr(); }
+  return txt ? JSON.parse(txt) : null;
 }
 const metaPayload = () => { const { hideLinkTip, ...settings } = state.settings;   // hideLinkTip 是這台裝置自己的
   return { habits: state.habits, rewards: state.rewards, bosses: state.bosses, bundles: state.bundles, settings, problems: state.problems, unlocked: state.unlocked,
@@ -5088,7 +5120,7 @@ async function runSync(force) {
     sy.lastPull = maxSeen; if (full) { sy.fullAt = Date.now(); sy.fullBuild = APP_BUILD; }
     cloud.status = 'ok'; cloud.lastSync = Date.now();
   } catch (e) {
-    cloud.status = cloud.session ? 'error' : 'off'; cloud.error = e.message || String(e);
+    cloud.status = !cloud.session ? 'off' : e.net ? 'offline' : 'error'; cloud.error = e.net ? '' : e.message || String(e);
   }
   try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
   if (changed) { scheduleFileSave(); checkUnlocks(); render(QUIET); } else renderCloud();
@@ -5158,7 +5190,7 @@ async function cloudLogout() {
   saveSession(null); cloud.status = 'off'; cloud.error = ''; resetParty(); render();
 }
 async function changePassword(pw) {
-  const r = await fetch(`${SB.url}/auth/v1/user`, { method: 'PUT', headers: { apikey: SB.key, Authorization: `Bearer ${await sbToken()}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pw }) });
+  const r = await netFetch(`${SB.url}/auth/v1/user`, { method: 'PUT', headers: { apikey: SB.key, Authorization: `Bearer ${await sbToken()}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pw }) });
   if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.msg || j.message || j.error_description || `改密碼失敗（${r.status}）`); }
 }
 function cloudBoxHTML() {
@@ -5171,7 +5203,7 @@ function cloudBoxHTML() {
       ${cloud.error ? `<ul class="errlist"><li>${esc(cloud.error)}</li></ul>` : ''}`;
   }
   const st = cloud.status;
-  const label = st === 'syncing' ? '同步中…' : st === 'ok' ? `已同步${cloud.lastSync ? `，${hhmm(nowISO(new Date(cloud.lastSync)))}` : ''}` : st === 'offline' ? '離線中，連上網路後會自動同步' : st === 'error' ? '同步失敗，稍後會再試' : '等待同步';
+  const label = st === 'syncing' ? '同步中…' : st === 'ok' ? `已同步${cloud.lastSync ? `，${hhmm(nowISO(new Date(cloud.lastSync)))}` : ''}` : st === 'offline' ? (navigator.onLine ? '連不上雲端，等一下會自動再試' : '離線中，連上網路後會自動同步') : st === 'error' ? '同步失敗，稍後會再試' : '等待同步';
   return `<div class="status"><i class="dot ${st === 'ok' ? 'on' : st === 'error' || st === 'offline' ? 'warn' : ''}"></i><span>${esc(cloud.session.email)}　${label}</span></div>
     <p class="dim" style="font-size:14px;margin:-4px 0 14px">雲端有 ${fmt(Object.values(state.sync?.known || {}).filter(v => v !== 'D').length)} 筆紀錄。每次變動後幾秒、以及每分鐘會自動同步。</p>
     <div class="btns"><button class="btn btn-brass" data-act="cloudsync">立即同步</button><button class="btn btn-ghost" data-act="cloudlogout">登出</button></div>
@@ -5981,9 +6013,9 @@ function guardSettingsHTML() {
       <label class="field" style="width:80px">自動記錄${sw('data-g="health.on"', g.health.on)}</label>
       ${native && g.health.on ? '<button class="btn btn-ghost" data-act="ghsync">立即同步</button>' : ''}</div>
     <div class="hmap">
-      <label>運動 ≥ <input class="in num" type="number" min="5" max="240" data-g="health.exerciseMin" value="${g.health.exerciseMin}"> 分 → <select class="in" data-g="health.exerciseHabit">${hopt(g.health.exerciseHabit)}</select></label>
-      <label>睡眠 ≥ <input class="in num" type="number" min="3" max="12" step="0.5" data-g="health.sleepHours" value="${g.health.sleepHours}"> 小時 → <select class="in" data-g="health.sleepHabit">${hopt(g.health.sleepHabit)}</select></label>
-      <label>步數 ≥ <input class="in num" type="number" min="500" max="50000" step="500" data-g="health.steps" value="${g.health.steps}"> 步 → <select class="in" data-g="health.stepsHabit">${hopt(g.health.stepsHabit)}</select></label></div>`;
+      <label>運動 ≥ <input class="in num" type="number" min="5" max="240" data-g="health.exerciseMin" value="${g.health.exerciseMin}"> 分 → <select class="in" data-g="health.exerciseHabit" aria-label="運動達標時記錄哪個習慣">${hopt(g.health.exerciseHabit)}</select></label>
+      <label>睡眠 ≥ <input class="in num" type="number" min="3" max="12" step="0.5" data-g="health.sleepHours" value="${g.health.sleepHours}"> 小時 → <select class="in" data-g="health.sleepHabit" aria-label="睡眠達標時記錄哪個習慣">${hopt(g.health.sleepHabit)}</select></label>
+      <label>步數 ≥ <input class="in num" type="number" min="500" max="50000" step="500" data-g="health.steps" value="${g.health.steps}"> 步 → <select class="in" data-g="health.stepsHabit" aria-label="步數達標時記錄哪個習慣">${hopt(g.health.stepsHabit)}</select></label></div>`;
 }
 function setGuardField(path, el) {
   const [a, b] = path.split('.');
@@ -6109,7 +6141,7 @@ document.addEventListener('click', e => {
 /* ---------- events ---------- */
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-tab],[data-act]'); if (!t) return;
-  if (t.dataset.tab) { goTab(t.dataset.tab); return; }
+  if (t.dataset.tab) { cpUI.only = ''; goTab(t.dataset.tab); return; }
   const act = t.dataset.act, id = t.dataset.id;
   if (act === 'habit') logHabit(id, t);
   else if (act === 'fstart') startFocus();

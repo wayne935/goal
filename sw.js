@@ -17,8 +17,11 @@ self.addEventListener('fetch', e => {
   if (url.origin === location.origin && /\/(inbox|data)\//.test(url.pathname)) return;
   const isPage = req.mode === 'navigate' || (url.origin === location.origin && url.pathname.endsWith('.html'));
   if (isPage) {
-    e.respondWith(fetch(req).then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); return res; })
-      .catch(() => caches.match(req).then(r => r || caches.match('./index.html'))));
+    // 正常的回應才存；伺服器出錯、或 5 秒還沒回來（訊號很弱）就先用上次存的，新的在背景存好、下次打開就是新版
+    const net = fetch(req).then(res => { if (!res.ok) return res; const copy = res.clone(); return caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {}).then(() => res); });
+    const saved = () => caches.match(req).then(r => r || caches.match('./index.html'));
+    e.waitUntil(net.catch(() => {}));
+    e.respondWith(Promise.race([net, new Promise(r => setTimeout(r, 5000))]).then(res => res && res.status < 500 ? res : saved().then(hit => hit || res || net), () => saved().then(hit => hit || Response.error())));
     return;
   }
   if (/fonts\.(googleapis|gstatic)\.com$/.test(url.hostname) || url.origin === location.origin) {
