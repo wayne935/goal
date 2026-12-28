@@ -732,7 +732,9 @@ textarea.in.jwb{font-family:var(--ff-zh);font-size:17px;line-height:1.75;min-hei
 .introc label span{padding:9px 13px;font-size:15px}
 .introk{margin:10px 0 0;padding-left:20px;display:grid;gap:6px}
 .introl{display:flex;align-items:center;gap:10px;justify-content:space-between;margin:12px 0 0;font-size:15px;color:var(--chalk-dim)}
-.introl .btn{flex:none}
+.introl .btn,.introl .switch{flex:none}
+.simpl{margin-top:16px;padding-top:14px;border-top:1.5px dashed var(--chalk-faint)}.simpl b{color:var(--chalk)}
+.simpf{display:flex;gap:10px;align-items:center;justify-content:center;margin:14px 0 0;color:var(--chalk-dim);font-size:15px}
 .introp>.btns{margin-top:14px}
 .lifes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
 .life{background:var(--felt-hi);border:0;border-top:4px solid var(--c);border-radius:12px;padding:10px 6px;color:var(--chalk);display:grid;justify-items:center;align-content:start;gap:2px;box-shadow:0 3px 0 var(--felt-deep);transition:transform .08s,background .15s}
@@ -1176,7 +1178,7 @@ if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw
    ========================================================= */
 /* 版本號：每次修改這個檔案都要 +1，並同步更新 version.json 的 build。
    Android App 會比對這個數字，有新版就自動下載。 */
-const APP_BUILD = 37;
+const APP_BUILD = 38;
 const LS_KEY = 'goal.v1';
 const TAB_KEY = 'goal.tab';
 /* 手機底部只放 5 個分頁：日記、影劇、徽章牆、紀錄、設定收進「我的」，頁面上方有子分頁 */
@@ -1436,6 +1438,20 @@ function setCode(on, intro) {
 }
 /* 刪掉的習慣：settings.goneHabits = { id: { d, w } }，每日任務從 d 那天、每週目標從 w 那週起才不再出現。以前的日子照當時的習慣算，拿到的獎勵才不會變。
    沒有記到的（build 36 以前就刪掉的）照舊當作從來沒有。 */
+/* 簡單模式（build 38）：settings.simple。只決定畫面顯示什麼，compute() 不能看它：分數、賽季、寶箱、契約都照算，切來切去才不會有東西不見。
+   true / false = 自己在設定切的；日期字串 = 新的人在引導選的，帳號在那天之前很久就有紀錄就不算數（先跑引導才登入舊帳號，畫面不能變）。 */
+const simpleOk = v => typeof v === 'boolean' || dayOk(v);
+let oldEv = { list: null, n: -1, d: '', v: false };
+function isSimple() {
+  const v = state.settings.simple; if (typeof v !== 'string') return v === true;
+  if (oldEv.list !== state.events || oldEv.n !== state.events.length || oldEv.d !== v) { const t = Date.parse(addDays(v, -FOCUS.healthDays - 1)); oldEv = { list: state.events, n: state.events.length, d: v, v: state.events.some(e => tms(e.ts) < t) }; }   // Health Connect 會補前幾天的紀錄，留一點空間
+  return !oldEv.v;
+}
+function setSimple(on) {
+  state.settings.simple = on; contractForm = false; touchMeta(); save(); render();
+  const S = compute(), act = S.contracts.filter(c => c.status === 'active').length, box = pendingChests(S, todayKey()).length;
+  toast(on ? `<b>換成簡單模式</b><br><span class="dim">分數照算${act ? `；${act} 份進行中的契約會留在「今天」頁到結束` : ''}${box ? `；${box} 個還沒開的寶箱一樣可以開` : ''}。</span>` : '全部都顯示了，分數一直都有在算。');
+}
 const hadHabit = (id, day) => hasHabit(id) || day < (state.settings.goneHabits?.[id]?.d || ''), hadHabitWeek = (id, wk) => hasHabit(id) || wk < (state.settings.goneHabits?.[id]?.w || '');
 function dropHabit(i) {
   const h = state.habits[i]; if (!h) return;
@@ -2307,6 +2323,7 @@ function validSettings(o) {
   if (o.goneHabits && typeof o.goneHabits === 'object') { const g = {}; for (const h of DEFAULT_HABITS) { const x = Object.hasOwn(o.goneHabits, h.id) && o.goneHabits[h.id]; if (x && dayOk(x.d) && dayOk(x.w)) g[h.id] = { d: x.d, w: x.w }; } out.goneHabits = g; }
   if (Array.isArray(o.codeDays)) out.codeDays = o.codeDays.filter(c => c && dayOk(c.d) && typeof c.on === 'boolean').map(c => c.i ? { d: c.d, on: c.on, i: 1 } : { d: c.d, on: c.on }).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0).slice(-60);
   else if (o.code === false) out.codeDays = [{ ...OLD_CODE_OFF }];
+  if (simpleOk(o.simple)) out.simple = o.simple;
   if (typeof o.hideLinkTip === 'boolean') out.hideLinkTip = o.hideLinkTip;
   if (Array.isArray(o.widgetHabits)) out.widgetHabits = o.widgetHabits.map(x => safeKey(x)).filter(Boolean).slice(0, 3);
   if (o.birthday === '' || validMMDD(o.birthday)) out.birthday = o.birthday;
@@ -2671,7 +2688,7 @@ const fold = (k, title, sub, html, cls = '') => `<details class="panel fmini fol
 /* ---------- 第一次使用的引導（build 33） ----------
    只看紀錄本身判斷是不是新的：有任何紀錄、刪過紀錄、有徽章或改過設定都不算新的。登入的人要等第一次完整同步完才判斷，
    所以在新裝置登入舊帳號不會看到。做到哪一步記在 state.seen.intro（跟著帳號同步）：1 = 挑好了、2 = 關掉了。 */
-let introSel = new Set([...INTRO_ON]);
+let introSel = new Set([...INTRO_ON]), introSimple = true;
 function introStep() {
   if (state.events.length || state.deleted.length || Object.keys(state.unlocked).length) return 0;
   const n = seenN('intro'); if (n >= 2) return 0;
@@ -2691,12 +2708,13 @@ function introPanel(step) {
   const chip = (v, icon, name) => `<label><input type="checkbox" name="ihabit" value="${esc(v)}" ${introSel.has(v) ? 'checked' : ''}><span>${esc(icon)} ${esc(name)}</span></label>`;
   return `<section class="panel introp"><h2>歡迎！先挑幾件想記的事</h2><p class="hint">每記一件就有經驗值和代幣，代幣可以換自己訂的獎勵。日記、影劇、記帳本來就有，不用挑。</p>
     ${login}<form id="introform"><fieldset class="chips introc"><legend>每天想打卡的事（之後隨時可以改）</legend>${introList().sort((a, b) => introRank(a) - introRank(b)).map(h => chip(h.id, h.icon, h.name)).join('')}${chip('code!', '🧩', '寫 LeetCode')}</fieldset>
+      <label class="introl"><span>先用簡單的畫面：把契約、賽季和寶箱的預告收起來，之後可以在「設定」打開。</span>${sw('id="isimple"', introSimple)}</label>
       <div class="btns" style="margin-top:14px"><button class="btn btn-brass" type="submit">就用這些</button><button type="button" class="btn btn-ghost" data-act="introend">先不挑，全部留著</button></div></form></section>`;
 }
 function introSave() {
   if (introStep() !== 1) { render(); return; }   // 等的時候別台裝置的紀錄同步進來了：不要動到設定
   const pick = introList().filter(h => introSel.has(h.id)); if (!pick.length) { toast('至少挑一件想打卡的事'); return; }
-  state.habits = structuredClone(pick); setCode(introSel.has('code!'), true);
+  state.habits = structuredClone(pick); setCode(introSel.has('code!'), true); if (introSimple) state.settings.simple = todayKey();
   markSeen('intro', 1); touchMeta(); save(); render(); scrollTo({ top: 0 });
 }
 function viewToday(S) {
@@ -2709,7 +2727,8 @@ function viewToday(S) {
       <span class="hi" aria-hidden="true">${esc(h.icon)}</span><span class="hn">${esc(h.name)}</span>${pips}
       <span class="hr num">${full ? '今日已滿' : lockOnly ? `🔒 鎖機 ${unitMin(h)} 分一段` : `+${h.xp} XP　+${h.coins} 幣`}</span></button>`;
   }).join('');
-  const near = ACH.filter(a => !state.unlocked[a.id]).map(a => ({ a, p: progressOf(a, S) / a.goal }))
+  const simple = isSimple();
+  const near = ACH.filter(a => !state.unlocked[a.id] && !(simple && /^(c|ss|sb|ch)_/.test(a.id))).map(a => ({ a, p: progressOf(a, S) / a.goal }))
     .sort((x, y) => y.p - x.p).slice(0, 3);
   const linkTip = fs.status !== 'linked' && !state.settings.hideLinkTip && !(fs.status === 'unsupported' && cloud.session)
     ? `<div class="note"><span>${fs.status === 'needs-permission' ? '📁 再按一次，才能繼續讀取 Goal 資料夾。' : fs.status === 'unsupported' ? '☁️ 登入雲端同步，就能和筆電共用紀錄。' : '📁 連結 Goal 資料夾：AI 判題自動入帳，紀錄存進雲端硬碟。'}</span>
@@ -2730,7 +2749,7 @@ function viewToday(S) {
   const focusLive = IS_NATIVE && !!guard.status?.session, focus = focusPanel(S, tk);
   /* 手機上是一欄，用 --o 決定順序：記生活 → 打卡 → 專注 → 任務 → 契約 → 今天的紀錄 → 解題 → 隊伍 → 熱力圖 → 徽章 */
   const rqDue = reviewQueue().filter(x => x.late >= 0).length;
-  const logAll = foldOpen('log'), slot = (o, html) => html ? `<div class="slot" style="--o:${o}">${html}</div>` : '';
+  const folds = FOLDS.filter(k => !(simple && k === 'season')), logAll = foldOpen('log'), slot = (o, html) => html ? `<div class="slot" style="--o:${o}">${html}</div>` : '';
   return `${intro ? introPanel(intro) : ''}${notes ? `<div class="notes">${notes}</div>` : ''}${review}${focusLive ? focus : ''}${ci.showForm && !intro ? contract : ''}<div class="grid2 tgrid"><div>
     ${slot(0, lifePanel(S, tk))}
     ${slot(1, `<section class="panel"><h2>今天做了什麼？</h2><p class="hint">點一下記一次，圓點是今天的次數和上限。🔒 的任務只能用鎖機專注記錄。</p><div class="habits">${habits}</div></section>`)}
@@ -2751,7 +2770,7 @@ function viewToday(S) {
         <div class="stat"><span class="num">${S.bestStreak}</span><small>最長連續天數</small></div></div>`))}
   </div><div>
     ${slot(3, questPanel(S, tk))}
-    ${slot(4, seasonPanel(S, tk))}
+    ${simple ? '' : slot(4, seasonPanel(S, tk))}
     ${ci.showForm ? '' : slot(4, contract)}
     ${slot(5, `<section class="panel"><h2>${dayLabel(tk)}</h2>
       <div class="sumline"><span><b>${fmt(td.xp)}</b> XP</span><span><b>${fmt(td.coins)}</b> 代幣</span><span><b>${todays.length}</b> 筆</span>${guard.review ? '' : '<button class="mini" data-act="rvopen">今日回顧</button>'}</div>
@@ -2759,7 +2778,8 @@ function viewToday(S) {
     ${slot(7, partyPanel(S, tk))}
     ${slot(10, fold('near', '快拿到的徽章', near.length ? `${esc(near[0].a.name)} <b class="num">${fmt(progressOf(near[0].a, S))} / ${fmt(near[0].a.goal)}</b>` : '', `<p class="hint">差一點點就解鎖。</p>
       <div class="near">${near.map(({ a }) => { const v = progressOf(a, S); return `<div class="it">${pinHTML(a, false, v / a.goal, 56)}<div><b>${esc(a.name)}</b><small>${esc(a.desc)}</small><div class="bar"><i style="width:${v / a.goal * 100}%"></i></div><small class="num">${fmt(v)} / ${fmt(a.goal)}</small></div></div>`; }).join('') || '<p class="empty">全部徽章都拿到了。</p>'}</div>`))}
-    ${slot(11, `<div class="foldall"><button class="btn btn-ghost btn-sm" data-act="foldall" data-on="${FOLDS.every(foldOpen) ? '' : '1'}">${FOLDS.every(foldOpen) ? '收起賽季、解題、熱力圖、徽章' : '全部展開：賽季、解題、熱力圖、徽章'}</button></div>`)}
+    ${slot(11, `<div class="foldall"><button class="btn btn-ghost btn-sm" data-act="foldall" data-on="${folds.every(foldOpen) ? '' : '1'}">${folds.every(foldOpen) ? '收起' : '全部展開：'}${simple ? '' : '賽季、'}解題、熱力圖、徽章</button></div>
+      ${simple ? '<p class="simpf"><span>現在是簡單模式。</span><button class="mini" data-act="showall">顯示全部</button></p>' : ''}`)}
   </div></div>`;
 }
 function heatmap(S) {
@@ -3006,17 +3026,18 @@ function contractFormHTML(S, tk) {
 const witnessOptions = () => party.v2 && party.info ? party.members.filter(m => m.uid !== myUid()) : [];
 function contractInfo(S, tk) {
   const wk = weekStart(tk), n = S.contracts.filter(c => c.week === wk).length, fresh = freshStart(tk);
-  const shown = S.contracts.filter(c => c.week === wk || c.end >= addDays(tk, -1)).sort((a, b) => tms(a.ts) - tms(b.ts));
+  const simple = isSimple(), shown = S.contracts.filter(c => c.week === wk || c.end >= addDays(tk, simple ? -7 : -1)).sort((a, b) => tms(a.ts) - tms(b.ts));
   const canOpen = n < CONTRACT.perWeek && contractOptions(S, wk).length > 0;
+  if (simple) return { wk, n, fresh: '', shown, canOpen: false, showForm: false, simple };   // 不能再開新的，已經開的一定要顯示到結算
   return { wk, n, fresh, shown, canOpen, showForm: canOpen && (contractForm || (fresh && !n && lsGet(CONTRACT_SKIP) !== tk)) };
 }
-const contractNudge = (S, tk) => { const c = contractInfo(S, tk); return c.shown.length || c.showForm ? '' : `<div class="note"><span>📜 本週還沒開局：押代幣在本週目標上，達成拿回 ${CONTRACT.mult.normal}～${CONTRACT.mult.hard} 倍。</span>
+const contractNudge = (S, tk) => { const c = contractInfo(S, tk); return c.simple || c.shown.length || c.showForm ? '' : `<div class="note"><span>📜 本週還沒開局：押代幣在本週目標上，達成拿回 ${CONTRACT.mult.normal}～${CONTRACT.mult.hard} 倍。</span>
     <span class="btns"><button class="btn btn-brass btn-sm" data-act="cform">開局</button></span></div>`; };
 function contractPanel(S, tk) {
-  const { n, fresh, shown, canOpen, showForm } = contractInfo(S, tk);
+  const { n, fresh, shown, canOpen, showForm, simple } = contractInfo(S, tk);
   if (!shown.length && !showForm) return '';
-  const intro = fresh && !n ? `${esc(fresh)}選一個本週目標押代幣：達成拿回 ${CONTRACT.mult.normal}～${CONTRACT.mult.hard} 倍，沒達成押金沒收。` : `本週 ${n} / ${CONTRACT.perWeek} 份。簽約之後的紀錄才算，簽約後 1 小時內可以取消。`;
-  return `<section class="panel cpanel"><h2>${fresh && !n ? '新的開始' : '本週契約'}</h2><p class="hint">${intro}</p>
+  const intro = simple ? '押金在簽約時已經扣掉：達成會拿回來，沒達成就沒收。結果出來後會再留幾天。' : fresh && !n ? `${esc(fresh)}選一個本週目標押代幣：達成拿回 ${CONTRACT.mult.normal}～${CONTRACT.mult.hard} 倍，沒達成押金沒收。` : `本週 ${n} / ${CONTRACT.perWeek} 份。簽約之後的紀錄才算，簽約後 1 小時內可以取消。`;
+  return `<section class="panel cpanel"><h2>${fresh && !n ? '新的開始' : simple ? '你的契約' : '本週契約'}</h2><p class="hint">${intro}</p>
     ${shown.length ? `<div class="contracts">${shown.map(c => contractCard(c, tk)).join('')}</div>` : ''}
     ${showForm ? contractFormHTML(S, tk) : canOpen ? `<div class="btns" style="margin-top:14px"><button class="btn btn-ghost" data-act="cform">再開一份契約</button></div>` : ''}</section>`;
 }
@@ -3432,7 +3453,7 @@ function chestLine(S, tk) {
   const c = S.chests[tk];
   if (c) return `<p class="chestl"><span aria-hidden="true">${c.tier.icon}</span> 今天的寶箱：<b style="color:${c.tier.color}">${c.tier.name}</b>，${c.cosmetic ? `外觀「${esc(COSMETIC_BY_ID[c.cosmetic].name)}」<button class="mini" data-tab="shop">去套用</button>` : `+${fmt(c.coins)} 代幣`}</p>`;
   return S.days[tk]?.questDone ? `<div class="chestl"><button class="btn btn-brass chestbtn" data-act="chest" data-day="${tk}">🎁 開寶箱</button><span class="dim">任務全部完成的獎勵</span></div>`
-    : `<p class="chestl dim">🎁 三件都完成，還可以開一個寶箱。</p>`;
+    : isSimple() ? '' : `<p class="chestl dim">🎁 三件都完成，還可以開一個寶箱。</p>`;
 }
 // 額外任務：有隊友才顯示；不算在三件裡
 const cheerQuestLine = d => !d.cheerQuest && !(party.info && party.members.length >= 2) ? ''
@@ -3679,7 +3700,8 @@ function viewSettings(S) {
         <label class="field" style="width:80px">音效${sw('id="sound"', !!state.settings.sound)}</label>
         <label class="field" style="width:130px">任務包含解題${sw('id="codeq"', codeOn(addDays(todayKey(), 1)))}</label>
         <label class="field" style="width:140px">生日（月-日）<input class="in num" id="birthday" value="${esc(state.settings.birthday || '')}" placeholder="03-14" maxlength="5" inputmode="numeric"></label></div>
-      <p class="hint" style="margin-top:12px;margin-bottom:0">凌晨 2 點做的事會算進前一天，熬夜不會讓連續天數中斷。週一、每月 1 號和生日，「今天」頁會跳出開局畫面。</p>
+      <p class="hint" style="margin-top:12px;margin-bottom:0">凌晨 2 點做的事會算進前一天，熬夜不會讓連續天數中斷。週一、每月 1 號和生日，「今天」頁會跳出開局畫面${isSimple() ? '（簡單模式不會）' : ''}。</p>
+      <label class="introl simpl"><span><b>簡單模式</b><br>「今天」頁不顯示契約、賽季、季節 Boss 和寶箱的預告。分數照算；進行中的契約和拿到的寶箱還是看得到。登入同一個帳號的裝置會一起換。</span>${sw('id="simple"', isSimple())}</label>
       <div class="row" style="margin-top:16px">${[0, 1, 2].map(i => `<label class="field grow">手機小工具按鈕 ${i + 1}<select class="in" data-wh="${i}">${state.habits.filter(h => logMode(h) !== 'focus').map(h => `<option value="${esc(h.id)}" ${widgetHabitIds()[i] === h.id ? 'selected' : ''}>${esc(h.icon)} ${esc(h.name)}</option>`).join('')}</select></label>`).join('')}</div></section>
     <section class="panel"><h2>備份</h2><p class="hint">匯入備份會和現有紀錄合併，不會覆蓋。</p>
       <div class="btns"><button class="btn btn-ghost" data-act="export">下載備份</button><label class="btn btn-ghost" style="cursor:pointer">匯入備份<input type="file" id="importfile" accept=".json,application/json" class="sr"></label></div></section>
@@ -6407,6 +6429,7 @@ document.addEventListener('click', e => {
   else if (act === 'jmore') { const a = t.closest('.jent'); a.classList.toggle('open'); t.textContent = a.classList.contains('open') ? '收起' : '展開'; }
   else if (act === 'wwopen') wwOpen();
   else if (act === 'spopen') spOpen();
+  else if (act === 'showall') setSimple(false);
   else if (act === 'foldall') { foldSet(FOLDS, !!t.dataset.on); render(); }
   else if (act === 'logall') { foldSet(['log'], !!t.dataset.on); render(); }
   else if (act === 'introend') { markSeen('intro', 2); save(); render(); }
@@ -6613,6 +6636,8 @@ document.addEventListener('change', e => {
     });
   } else if (t.id === 'dayStart') { state.settings.dayStartHour = Number(t.value); touchMeta(); save(); render(); }
   else if (t.id === 'codeq') { setCode(t.checked); touchMeta(); save(); render(); toast(`從明天起，任務${t.checked ? '會' : '不'}包含解題。以前拿到的獎勵不變。`); }
+  else if (t.id === 'isimple') introSimple = t.checked;
+  else if (t.id === 'simple') setSimple(t.checked);
   else if (t.name === 'ihabit') { if (t.checked) introSel.add(t.value); else introSel.delete(t.value); }
   else if (t.id === 'sound') { state.settings.sound = t.checked; touchMeta(); save(); }
   else if (t.id === 'birthday') {

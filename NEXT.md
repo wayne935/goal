@@ -1,6 +1,6 @@
 # 接下來要實作的事
 
-> 更新：2026-12-29　｜　目前網頁 build 37，原生 NATIVE_VERSION 6（`version.json` 的 minNative 6）
+> 更新：2026-12-29　｜　目前網頁 build 38，原生 NATIVE_VERSION 6（`version.json` 的 minNative 6）
 > 先讀 `CLAUDE.md`（架構、發佈規則、測試方法）。設計理由與研究依據在 `PLAN.md` 第 8 節。
 
 ## 目前狀態
@@ -88,6 +88,7 @@
 - **build 30「今天」頁瘦身（2026-12-29）**：`fold()` / `foldOpen()` / `FOLDS`、今天的紀錄先顯示 3 筆（`LOG_SHORT`）、手機打卡格圖示和名字同一行。測試 `node sync/test/today-test.mjs`。
   - 已知取捨：每台裝置各自記哪幾塊打開；沒有移除任何功能，也沒有改面板順序。
 
+- **build 38 簡單模式（2026-12-29）**：`settings.simple`、`isSimple()`、`setSimple()`，跟著帳號同步；測試 `node sync/test/simple-test.mjs`。
 - **build 37 10 秒日記（2026-12-29）**：`journal` 事件加 `quick: 1`，`quickRow()`、`quickSave()`、`jPrompt()`；測試 `node sync/test/quick-diary-test.mjs`。只點心情先不給分，要不要給由使用者決定。
 - **build 36 刪習慣不影響以前的任務（2026-12-29）**：`settings.goneHabits`、`hadHabit()`、`hadHabitWeek()`、`dropHabit()`。沒改的：刪掉習慣後，那個習慣自己以前的打卡還是變成 0 分（標「習慣已刪除」），改習慣的分數也會重算以前的，要不要改等使用者決定（PLAN 12.3）。
 - **build 35 任務包不包含解題（2026-12-29）**：`settings.codeDays`、`codeOn(day)`、`codeWeek(wk)`、`setCode()`；測試 `node sync/test/quest-test.mjs`。

@@ -29,6 +29,7 @@
 - **鎖手機（build 9）**：原生端 `GuardState.java` 是規則的來源（專注、宵禁、分心 App 放行、守護服務開著的時段），事件走 GoalStore 佇列並直接上傳雲端；網頁用 `pushGuard()` 送設定（`state.settings.guard`，`validGuard()`）、`refreshGuard()` 讀狀態（`guard` 物件，不進 `state`）。習慣的 `log`（`manual` / `focus` / `both`）決定能不能用按的：`logMode(h) === 'focus'` 的習慣在 `logHabit()`、`normalize()`、小工具都會被擋，只有 `focus` 事件能記。懲罰算法 `focusPenalty()`，緊急解鎖的事件 `locked()` 不能刪。
 - **日記（build 22）**：標題和內文用日記密碼加密（`jSeal()` / `jDecrypt()`），網頁其他地方只能用明文的 `day` / `words` / `mood` / `tags`，不要把內文放進事件的其他欄位或 `partyDayRows()`。金鑰 `state.jkey` 在 `goal_meta` 同步、合併用 `pickJkey()`（不看 `metaAt`）；這台裝置的金鑰在 IndexedDB。寫日記畫面 `.jwv` 放在 `#view` 外面，`render()` 不會打斷輸入。每日任務加新任務要給 `since`（`questsFor()` 用雜湊挑任務，池子變大會改到以前的日子、讓寶箱失效）。
 - **10 秒日記（build 37）**：只點心情和標籤的紀錄是 `journal` 事件加 `quick: 1`、`words: 0`，一樣有加密的空白 `enc`；不給分、不算「有紀錄」。`quickSave()` 回傳有沒有真的存到，日記鎖著或沒設密碼時 `quickRow()` 不能顯示表情按鈕，「已記下」只能從 `state.events` 判斷。寫了字要存成**新的一筆**再刪掉 quick 那筆，不能原地改（別台離線改心情會蓋掉內文）。算日記篇數、回憶時要排除 `quick`。
+- **簡單模式（build 38）**：`settings.simple`（true / false = 使用者自己切的；日期字串 = 新的人在引導選的，帳號更早就有紀錄時不算數），一律用 `isSimple()` 判斷。只能影響畫面，**`compute()` 不能看它**。會扣代幣或會過期的東西（進行中的契約、沒開的寶箱）收起來時也一定要看得到。
 - **雲端同步（build 26）**：`runSync()` 先把事件和設定全部拿到，再一次併進當下的 `state`（`mergeCloudRows()`、`mergeCloudMeta()` 裡不能有 `await`，不然等待時的打卡會被蓋掉）；先推設定再推事件；設定用 `canon()` 跟雲端比，不一樣就推。換 build、隔 24 小時、按「立即同步」會整份重新核對（所以新增事件類型一定要加 `APP_BUILD`）。只有使用者真的改設定才呼叫 `touchMeta()`，程式自己填的預設值不要。改同步後跑 `node sync/test/sync-two-devices-test.mjs`。
 - 雲端：Supabase（`SB` 常數，publishable key 本來就公開，靠 RLS 保護），資料表見 `sync/supabase-setup.sql`。
 - **本機紀錄屬於某一個帳號**（`state.owner`，build 8）：`bindAccount()` 在開機與登入時檢查，換另一個帳號登入時把目前的 `state` 收進 localStorage `goal.v1@<帳號 id>`、換成新帳號自己的紀錄；`syncNow()` 只在 `state.owner === myUid()` 時同步，連結的 Goal 資料夾也只給 `data/goal-data.json` 裡記的那個帳號讀寫（`folderMine()`）。新增同步路徑時要守住這條規則，不然會把一個人的紀錄傳到另一個帳號。
@@ -72,6 +73,7 @@
 - 測記帳：`node sync/test/spend-test.mjs`（不連網路，約 15 秒）。
 - 測時間軸和回憶：`node sync/test/life-test.mjs`。
 - 測情侶隊的時間軸和隱私：`node sync/test/couple-life-test.mjs`（兩個帳號、假的 Supabase）。
+- 測簡單模式：`node sync/test/simple-test.mjs`。
 - 測 10 秒日記：`node sync/test/quick-diary-test.mjs`。
 - 測搜尋：`node sync/test/search-test.mjs`。
 - 測任務獎勵不會回頭變少：`node sync/test/quest-test.mjs`。
