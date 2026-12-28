@@ -1,6 +1,6 @@
 # 接下來要實作的事
 
-> 更新：2026-12-29　｜　目前網頁 build 31，原生 NATIVE_VERSION 6（`version.json` 的 minNative 6）
+> 更新：2026-12-29　｜　目前網頁 build 32，原生 NATIVE_VERSION 6（`version.json` 的 minNative 6）
 > 先讀 `CLAUDE.md`（架構、發佈規則、測試方法）。設計理由與研究依據在 `PLAN.md` 第 8 節。
 
 ## 目前狀態
@@ -88,6 +88,7 @@
 - **build 30「今天」頁瘦身（2026-12-29）**：`fold()` / `foldOpen()` / `FOLDS`、今天的紀錄先顯示 3 筆（`LOG_SHORT`）、手機打卡格圖示和名字同一行。測試 `node sync/test/today-test.mjs`。
   - 已知取捨：每台裝置各自記哪幾塊打開；沒有移除任何功能，也沒有改面板順序。
 
+- **build 32 搜尋（2026-12-29）**：`srOpen()` / `srRun()` / `srEntries()`，入口在時間軸和「全部紀錄」；測試 `node sync/test/search-test.mjs`。
 - **build 31 穩定性（2026-12-29）**：`netFetch()`、`sbToken()` 只在憑證真的失效時登出、`sw.js` 弱網路和伺服器出錯時用上次存的、空間滿了會提醒、`focusKey()` / `focusBack()` / `dialogBox()`、次要文字對比。測試 `offline-keyboard-test.mjs`、`upgrade-test.mjs`。
   - 已知取捨：網路超過 5 秒沒回應時，網頁會先開上次存的版本，新版下次打開才會看到。
   - **下一步**：等使用者在實機用過 build 26～31 再加新功能。需要使用者決定的：情侶一起記帳（SQL）、照片（Storage）。
