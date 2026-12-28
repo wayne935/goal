@@ -4707,15 +4707,24 @@ async function runSync(force) {
   let changed = false;
   try {
     // 1. 拉其他裝置的事件和設定。等網路的時候使用者可能正在打卡，所以全部拿到之後才一次併進目前的 state
-    const full = force === true || !sy.lastPull || sy.fullBuild !== APP_BUILD || !(Math.abs(Date.now() - sy.fullAt) < FULL_SYNC_MS), first = !sy.lastPull && !sy.metaHash;
-    // 往前多抓 10 秒，避免同時寫入時漏掉；重複的資料會因為內容相同而略過
-    const since = full ? '' : new Date(Date.parse(sy.lastPull) - 10000).toISOString(), rows = [];
-    let maxSeen = sy.lastPull;
-    for (;;) {
-      const page = await sbRest(`goal_events?select=id,data,deleted,updated_at&order=updated_at.asc,id.asc&limit=1000&offset=${rows.length}` + (since ? `&updated_at=gt.${encodeURIComponent(since)}` : ''));
-      rows.push(...page); if (page.length < 1000) break;
+    let full = force === true || !sy.lastPull || sy.fullBuild !== APP_BUILD || !(Math.abs(Date.now() - sy.fullAt) < FULL_SYNC_MS);
+    const first = !sy.lastPull && !sy.metaHash, COLS = 'goal_events?select=id,data,deleted,updated_at';
+    let maxSeen = sy.lastPull, rows = [];
+    if (!full) {   // 往前多抓 10 秒，避免同時寫入時漏掉；重複的資料會因為內容相同而略過
+      rows = await sbRest(`${COLS}&order=updated_at.asc,id.asc&limit=1000&updated_at=gt.${encodeURIComponent(new Date(Date.parse(sy.lastPull) - 10000).toISOString())}`);
+      if (rows.length >= 100) full = true;   // 變動很多，可能一頁裝不下（伺服器給的一頁可能比要求的少）：改成整份核對
+      else for (const row of rows) if (Date.parse(row.updated_at) > Date.parse(maxSeen)) maxSeen = row.updated_at;
     }
-    for (const row of rows) if (!maxSeen || Date.parse(row.updated_at) > Date.parse(maxSeen)) maxSeen = row.updated_at;
+    if (full) {   // 照 id 翻頁、翻到空的為止：翻頁途中別台在寫入也不會跳過任何一筆（漏掉的會被當成雲端沒有而重推，把刪除的紀錄推回來）
+      const head = await sbRest('goal_events?select=updated_at&order=updated_at.desc&limit=1');
+      rows = [];
+      for (;;) {
+        const page = await sbRest(`${COLS}&order=id.asc&limit=1000` + (rows.length ? `&id=gt.${encodeURIComponent(rows[rows.length - 1].id)}` : ''));
+        if (!page.length) break;
+        rows.push(...page);
+      }
+      maxSeen = head.length ? head[0].updated_at : '';   // 開始翻頁之後才變動的，下次再拉一次
+    }
     const mrows = await sbRest('goal_meta?select=data,updated_at');
     const remote = mrows && mrows[0] && mrows[0].data;
     same();
@@ -4804,6 +4813,7 @@ async function cloudLogin(email, password) {
     if (b === 'same') toast('已登入雲端同步，開始上傳紀錄');
     if (!state.sync?.lastPull) levelReady = false;   // 第一次同步拉下來的舊紀錄不算剛升級
     await syncNow();
+    if (cloud.session && !state.sync?.lastPull) await syncNow();   // 剛好撞到上一個帳號還沒跑完的同步
     if (!levelReady) { markLevelSeen(); checkUnlocks(); render(); }
   } catch (e) { cloud.status = 'off'; cloud.error = e.message; render(); }
 }
