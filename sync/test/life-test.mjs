@@ -39,4 +39,5 @@ ok('鎖起來後看不到內容', !(await p.innerText('#view')).includes('好日
 ok('月底沒有同一天就跳過', await p.evaluate(() => sameDayBack('2026-12-31', 1) === '' && sameDayBack('2026-03-31', 1) === '' && sameDayBack('2028-02-29', 12) === '' && sameDayBack('2026-01-15', 1) === '2025-12-15'));
 ok('回憶順序：越久越前面', await p.evaluate(() => { const d = { journal: [1], watch: [], badges: [] }; return memories('2028-01-15', { '2027-01-15': d, '2027-12-15': d, '2028-01-08': d }).map(x => x.label).join() === '去年的今天,上個月的今天,上週的今天'; }));
 await p.click('#hdr button.counter'); ok('點代幣到商店', (await p.innerText('#view')).includes('獎勵商店'));
+ok('「今天」頁的回憶用快的算法，結果跟時間軸一樣', await p.evaluate(() => { const a = [], b = []; for (let i = 0; i < 400; i++) { const k = addDays(todayKey(), -i); a.push(memories(k, memIndex())); b.push(memories(k, lifeIndex())); } return b.flat().length > 0 && JSON.stringify(a) === JSON.stringify(b); }));
 ok('沒有 JS 錯誤', !errs.length, errs); console.log(`${pass} 項通過，${fail} 項失敗`); await b.close(); process.exit(fail ? 1 : 0);

@@ -39,6 +39,8 @@
 
 - **生活時間軸（build 28）**：`viewLife()`，`lifeIndex()` 每次從 `state.events` 整理成一天一筆（不另外存），`dayCard()` 畫一張卡，`memories()` 找以前的今天（有日記、影劇或徽章才算，月底沒有同一天就跳過）。日記內容用 `.jent[data-jid]` 交給 `fillJournal()` 解密。新增生活類事件時要加進 `lifeIndex()` 和 `dayCard()`。
 
+- **速度（build 34）**：「今天」頁每次重畫都會跑的東西不要呼叫 `lifeIndex()`（會整理全部紀錄），回憶用 `memIndex()`。
+
 - **第一次使用的引導（build 33）**：`introStep()` 只看紀錄和設定是不是全新的，登入的人要等第一次完整同步（`state.sync.fullAt`）才判斷；不能用 `metaAt` 判斷（第一次同步會自己填）。進度在 `state.seen.intro`。`settings.code === false` 時每日任務和每週目標不放解題，但只要有解題紀錄就一律當作有在寫（`codeOn()`），舊紀錄的任務和寶箱才不會變。
 
 - **搜尋（build 32）**：`srOpen()` 借用 `wwShell()`（class 加 `srv`），`srEntries()` 每次從 `state.events` 現找；關鍵字和解密後的日記不能存進 localStorage 或傳出去，標示找到的字一律用 `srMark()`（裡面有 `esc()`）。新增有文字的事件類型時，確認 `eventTitle()`、`note` 或 `review` 找得到。

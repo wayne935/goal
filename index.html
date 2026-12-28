@@ -1166,7 +1166,7 @@ if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw
    ========================================================= */
 /* 版本號：每次修改這個檔案都要 +1，並同步更新 version.json 的 build。
    Android App 會比對這個數字，有新版就自動下載。 */
-const APP_BUILD = 33;
+const APP_BUILD = 34;
 const LS_KEY = 'goal.v1';
 const TAB_KEY = 'goal.tab';
 /* 手機底部只放 5 個分頁：日記、影劇、徽章牆、紀錄、設定收進「我的」，頁面上方有子分頁 */
@@ -2026,16 +2026,17 @@ function simulateBosses(evs, critIds, per) {
 /* ---------- unlocks ---------- */
 function checkUnlocks() {
   if (!levelReady) return;   // 開機先等雲端同步完：別台裝置可能已經慶祝過了
-  let changed = false;
+  let changed = false, S = compute();
   for (let pass = 0; pass < 3; pass++) {
-    const S = compute(); let any = false;
+    let any = false;
     for (const a of ACH) {
       if (!state.unlocked[a.id] && a.v(S) >= a.goal) { state.unlocked[a.id] = nowISO(); celebrations.push({ type: 'badge', a }); any = changed = true; }
     }
     if (!any) break;
+    S = compute();   // 有新徽章才需要重算
   }
   if (changed) save();
-  checkMilestones(compute());
+  checkMilestones(S);
   if (celebrations.length && $('#overlay').hidden) showNextCelebration();
 }
 
@@ -4413,7 +4414,7 @@ function lifePanel(S, tk) {
   const tile = (act, icon, name, done, sub, c) => `<button class="life${done ? ' done' : ''}" style="--c:${c}" data-act="${act}"><span class="li" aria-hidden="true">${icon}</span><b>${name}</b><small class="num">${sub}</small></button>`;
   const back = state.jkey && !js.some(e => e.day === y) ? `<button class="mini" data-act="jwrite" data-day="${y}">補寫昨天的日記</button>` : '';
   const run = S.journal.run > 1 ? `日記連續 <b class="num">${S.journal.run}</b> 天` : '';
-  const mem = tab === 'today' ? memories(tk, lifeIndex())[0] : null, memb = mem ? `<button class="mini" data-tab="life">💭 ${mem.label}</button>` : '';
+  const mem = tab === 'today' ? memories(tk, memIndex())[0] : null, memb = mem ? `<button class="mini" data-tab="life">💭 ${mem.label}</button>` : '';
   return `<section class="panel lifep"><h2>記生活</h2><div class="lifes">
       ${tile('jwrite', m ? m[0] : '📔', '日記', jt.length, jt.length ? `${fmt(words)} 字${S.journal.scored.has(tk) ? '' : `・滿 ${JOURNAL.min} 字有獎勵`}` : `+${JOURNAL.xp} XP`, 'var(--life)')}
       ${tile('wwopen', '🎬', '影劇', ws, ws ? `今天 ${ws} 部` : `+${WATCH.xp} XP`, 'var(--hobby)')}
@@ -4434,6 +4435,13 @@ function lifeIndex() {
     else if (e.type === 'restraint') at(dayKey(e.ts)).crits++;
     else if (e.type === 'couple' && e.act === 'share') at(e.day).share++;
   }
+  for (const [id, ts] of Object.entries(state.unlocked)) if (ACH_BY_ID[id]) at(dayKey(ts)).badges.push(ACH_BY_ID[id]);
+  return o;
+}
+// 只給 memories() 用：「今天」頁每次重畫都會跑，所以只看日記、影劇和徽章，不排序也不換算其他事件的日期
+function memIndex() {
+  const o = {}, at = k => o[k] ||= { journal: [], watch: [], badges: [] };
+  for (const e of state.events) if (e.type === 'journal' || e.type === 'watch') at(e.day)[e.type].push(e);
   for (const [id, ts] of Object.entries(state.unlocked)) if (ACH_BY_ID[id]) at(dayKey(ts)).badges.push(ACH_BY_ID[id]);
   return o;
 }
