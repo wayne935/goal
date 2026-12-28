@@ -39,6 +39,8 @@
 
 - **生活時間軸（build 28）**：`viewLife()`，`lifeIndex()` 每次從 `state.events` 整理成一天一筆（不另外存），`dayCard()` 畫一張卡，`memories()` 找以前的今天（有日記、影劇或徽章才算，月底沒有同一天就跳過）。日記內容用 `.jent[data-jid]` 交給 `fillJournal()` 解密。新增生活類事件時要加進 `lifeIndex()` 和 `dayCard()`。
 
+- **第一次使用的引導（build 33）**：`introStep()` 只看紀錄和設定是不是全新的，登入的人要等第一次完整同步（`state.sync.fullAt`）才判斷；不能用 `metaAt` 判斷（第一次同步會自己填）。進度在 `state.seen.intro`。`settings.code === false` 時每日任務和每週目標不放解題，但只要有解題紀錄就一律當作有在寫（`codeOn()`），舊紀錄的任務和寶箱才不會變。
+
 - **搜尋（build 32）**：`srOpen()` 借用 `wwShell()`（class 加 `srv`），`srEntries()` 每次從 `state.events` 現找；關鍵字和解密後的日記不能存進 localStorage 或傳出去，標示找到的字一律用 `srMark()`（裡面有 `esc()`）。新增有文字的事件類型時，確認 `eventTitle()`、`note` 或 `review` 找得到。
 
 - **我們的時間軸（build 29）**：`viewCoupleLife()`、`coupleIndex()`、`coupleCard()` 只能讀 `party` 物件（雲端上兩個人都讀得到的），**不能讀 `state.events`**，私人日記、記帳、沒分享的影劇才不會混進來。每日一問和一起看的片要兩個人都有才放進去（RLS 之外再擋一次）。以前的資料只在 `cpDeep()` 時拉（`party.raw.deep`），只放記憶體。測試 `node sync/test/couple-life-test.mjs`。
@@ -68,6 +70,7 @@
 - 測時間軸和回憶：`node sync/test/life-test.mjs`。
 - 測情侶隊的時間軸和隱私：`node sync/test/couple-life-test.mjs`（兩個帳號、假的 Supabase）。
 - 測搜尋：`node sync/test/search-test.mjs`。
+- 測第一次使用的引導（新的人、舊使用者、新裝置登入）：`node sync/test/intro-test.mjs`。
 - 測「今天」頁的收合：`node sync/test/today-test.mjs`。
 - 測離線、弱網路、登入憑證、鍵盤：`node sync/test/offline-keyboard-test.mjs`。
 - 測從舊版直接更新：`node sync/test/upgrade-test.mjs [舊版 commit]`（預設 build 25）。改到事件、`compute()`、`migrate()`、同步時一定要跑。
