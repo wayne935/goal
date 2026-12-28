@@ -199,6 +199,13 @@ details.fmini>summary .sumline{margin:0;flex:1;border:0;padding:0}
 details.fmini>summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--brass);border-bottom:2px solid var(--brass);transform:rotate(45deg);margin:0 4px 4px auto;transition:transform .2s}
 details.fmini[open]>summary::after{transform:rotate(225deg);margin-bottom:-4px}
 details.fmini[open]>summary{margin-bottom:12px}
+.fold>summary{min-height:32px;flex-wrap:nowrap}
+.fold>summary h2{flex:none}
+.fsub{flex:1;min-width:0;text-align:right;font-size:14.5px;color:var(--chalk-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fsub b{color:var(--chalk)}
+.logmore{margin-top:10px}
+.foldall{text-align:center}
+@media (min-width:961px){.foldall{display:none}}
 @media (max-width:960px){
   .tgrid{display:flex;flex-direction:column;align-items:stretch;gap:0}
   .tgrid>div{display:contents}
@@ -955,7 +962,10 @@ code.k{font-family:ui-monospace,Consolas,monospace;font-size:13.5px;background:r
   .groove{height:9px;margin-top:3px}
   .panel{scroll-margin-top:76px}
   .habits{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-  .habit{min-height:88px;padding:10px 10px 9px}
+  .habit{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:7px;align-content:start;min-height:72px;padding:9px 10px 8px}
+  .habit .hn{margin-top:0;align-self:center}
+  .habit .pips,.habit .hr{grid-column:1/-1}
+  .habit .hr{align-self:end}
   .xp-line h1{display:none}
   .xp-line h1{font-size:21px}
   .counters{gap:12px}
@@ -1139,7 +1149,7 @@ if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw
    ========================================================= */
 /* 版本號：每次修改這個檔案都要 +1，並同步更新 version.json 的 build。
    Android App 會比對這個數字，有新版就自動下載。 */
-const APP_BUILD = 29;
+const APP_BUILD = 30;
 const LS_KEY = 'goal.v1';
 const TAB_KEY = 'goal.tab';
 /* 手機底部只放 5 個分頁：日記、影劇、徽章牆、紀錄、設定收進「我的」，頁面上方有子分頁 */
@@ -2562,6 +2572,12 @@ function logItem(e, S, withDay) {
     ${locked(e) ? '<span></span>' : `<button class="btn-x" data-act="del" data-id="${esc(e.id)}" aria-label="刪除這筆紀錄" title="刪除">×</button>`}</li>`;
 }
 
+/* 「今天」頁可以收合的面板（build 30）：手機一欄時預設收起來，標題那一行留一句摘要；寬螢幕預設打開。使用者自己開關過的記在這台裝置 */
+const FOLD_LS = 'goal.fold', FOLDS = ['season', 'lc', 'heat', 'near'], LOG_SHORT = 3;
+const foldMap = () => { try { const v = JSON.parse(lsGet(FOLD_LS)); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (e) { return {}; } };
+const foldOpen = k => { const v = foldMap()[k]; return typeof v === 'boolean' ? v : matchMedia('(min-width:961px)').matches; };
+function foldSet(keys, on) { const m = foldMap(); for (const k of keys) m[k] = on; lsSet(FOLD_LS, JSON.stringify(m)); }
+const fold = (k, title, sub, html, cls = '') => `<details class="panel fmini fold${cls ? ' ' + cls : ''}" data-fold="${k}" ${foldOpen(k) ? 'open' : ''}><summary><h2>${title}</h2><span class="fsub">${sub}</span></summary>${html}</details>`;
 function viewToday(S) {
   const tk = todayKey(), td = S.days[tk] || { xp: 0, coins: 0, habits: {} };
   const todays = state.events.filter(e => dayKey(e.ts) === tk).sort((a, b) => tms(b.ts) - tms(a.ts));
@@ -2592,13 +2608,13 @@ function viewToday(S) {
   const focusLive = IS_NATIVE && !!guard.status?.session, focus = focusPanel(S, tk);
   /* 手機上是一欄，用 --o 決定順序：記生活 → 打卡 → 專注 → 任務 → 契約 → 今天的紀錄 → 解題 → 隊伍 → 熱力圖 → 徽章 */
   const rqDue = reviewQueue().filter(x => x.late >= 0).length;
-  const slot = (o, html) => html ? `<div class="slot" style="--o:${o}">${html}</div>` : '';
+  const logAll = foldOpen('log'), slot = (o, html) => html ? `<div class="slot" style="--o:${o}">${html}</div>` : '';
   return `${notes ? `<div class="notes">${notes}</div>` : ''}${review}${focusLive ? focus : ''}${ci.showForm ? contract : ''}<div class="grid2 tgrid"><div>
     ${slot(0, lifePanel(S, tk))}
     ${slot(1, `<section class="panel"><h2>今天做了什麼？</h2><p class="hint">點一下記一次，圓點是今天的次數和上限。🔒 的任務只能用鎖機專注記錄。</p><div class="habits">${habits}</div></section>`)}
     ${slot(2, couplePanel(S, tk))}
     ${focusLive ? '' : slot(IS_NATIVE ? 2 : 8, focus)}
-    ${slot(6, `<section class="panel"><h2>記錄解題</h2><p class="hint">用 AI 判題會自動入帳；這裡是手動補登。${rqDue ? `<br>🔁 今天有 <b class="num">${rqDue}</b> 題該複習 <button class="mini" data-tab="problems">看是哪幾題</button>` : ''}</p>
+    ${slot(6, fold('lc', '記錄解題', rqDue ? `🔁 ${rqDue} 題該複習` : '手動補登', `<p class="hint">用 AI 判題會自動入帳；這裡是手動補登。${rqDue ? `<br>🔁 今天有 <b class="num">${rqDue}</b> 題該複習 <button class="mini" data-tab="problems">看是哪幾題</button>` : ''}</p>
       <form id="lcform" autocomplete="off">
         <div class="row"><label class="field" style="width:96px">題號<input class="in num" name="pid" inputmode="numeric" placeholder="1"></label>
           <label class="field grow">題目名稱<input class="in" name="title" placeholder="Two Sum" required></label></div>
@@ -2606,21 +2622,22 @@ function viewToday(S) {
           <div class="seg" role="radiogroup" aria-label="難度">${Object.entries(DIFF).map(([k, d], i) => `<label style="--dc:${d.color}"><input type="radio" name="diff" value="${k}" ${i === 1 ? 'checked' : ''}><span>${d.name}</span></label>`).join('')}</div>
           <button class="btn btn-brass" type="submit">記錄解題</button></div>
         <details class="tagsd"><summary>加主題（可選，用來解鎖主題徽章）</summary><fieldset class="chips"><legend class="sr">主題</legend>${COMMON_TAGS.map(([k, n]) => `<label><input type="checkbox" name="tags" value="${k}"><span>${n}</span></label>`).join('')}</fieldset></details>
-      </form></section>`)}
-    ${slot(9, `<section class="panel"><h2>最近 20 週</h2>${heatmap(S)}
+      </form>`))}
+    ${slot(9, fold('heat', '最近 20 週', `連續 <b class="num">${S.streak}</b> 天`, `${heatmap(S)}
       <div class="stats"><div class="stat"><span class="num">${S.lcUnique}</span><small>解過的題目</small></div>
         <div class="stat"><span class="num">${Object.keys(state.unlocked).length}<span class="dim" style="font-size:18px"> / ${ACH.length}</span></span><small>徽章</small></div>
-        <div class="stat"><span class="num">${S.bestStreak}</span><small>最長連續天數</small></div></div></section>`)}
+        <div class="stat"><span class="num">${S.bestStreak}</span><small>最長連續天數</small></div></div>`))}
   </div><div>
     ${slot(3, questPanel(S, tk))}
     ${slot(4, seasonPanel(S, tk))}
     ${ci.showForm ? '' : slot(4, contract)}
     ${slot(5, `<section class="panel"><h2>${dayLabel(tk)}</h2>
       <div class="sumline"><span><b>${fmt(td.xp)}</b> XP</span><span><b>${fmt(td.coins)}</b> 代幣</span><span><b>${todays.length}</b> 筆</span>${guard.review ? '' : '<button class="mini" data-act="rvopen">今日回顧</button>'}</div>
-      ${todays.length ? `<ul class="log">${todays.map(e => logItem(e, S)).join('')}</ul>` : `<p class="empty">還沒有紀錄。從喝一杯水開始也算數。</p>`}</section>`)}
+      ${todays.length ? `<ul class="log">${(logAll ? todays : todays.slice(0, LOG_SHORT)).map(e => logItem(e, S)).join('')}</ul>${todays.length > LOG_SHORT ? `<button class="mini logmore" data-act="logall" data-on="${logAll ? '' : '1'}">${logAll ? `只看最新 ${LOG_SHORT} 筆` : `看今天全部 ${todays.length} 筆`}</button>` : ''}` : `<p class="empty">還沒有紀錄。從喝一杯水開始也算數。</p>`}</section>`)}
     ${slot(7, partyPanel(S, tk))}
-    ${slot(10, `<section class="panel"><h2>快拿到的徽章</h2><p class="hint">差一點點就解鎖。</p>
-      <div class="near">${near.map(({ a }) => { const v = progressOf(a, S); return `<div class="it">${pinHTML(a, false, v / a.goal, 56)}<div><b>${esc(a.name)}</b><small>${esc(a.desc)}</small><div class="bar"><i style="width:${v / a.goal * 100}%"></i></div><small class="num">${fmt(v)} / ${fmt(a.goal)}</small></div></div>`; }).join('') || '<p class="empty">全部徽章都拿到了。</p>'}</div></section>`)}
+    ${slot(10, fold('near', '快拿到的徽章', near.length ? `${esc(near[0].a.name)} <b class="num">${fmt(progressOf(near[0].a, S))} / ${fmt(near[0].a.goal)}</b>` : '', `<p class="hint">差一點點就解鎖。</p>
+      <div class="near">${near.map(({ a }) => { const v = progressOf(a, S); return `<div class="it">${pinHTML(a, false, v / a.goal, 56)}<div><b>${esc(a.name)}</b><small>${esc(a.desc)}</small><div class="bar"><i style="width:${v / a.goal * 100}%"></i></div><small class="num">${fmt(v)} / ${fmt(a.goal)}</small></div></div>`; }).join('') || '<p class="empty">全部徽章都拿到了。</p>'}</div>`))}
+    ${slot(11, `<div class="foldall"><button class="btn btn-ghost btn-sm" data-act="foldall" data-on="${FOLDS.every(foldOpen) ? '' : '1'}">${FOLDS.every(foldOpen) ? '收起賽季、解題、熱力圖、徽章' : '全部展開：賽季、解題、熱力圖、徽章'}</button></div>`)}
   </div></div>`;
 }
 function heatmap(S) {
@@ -3281,12 +3298,12 @@ function seasonPanel(S, tk) {
   const nextR = Object.keys(SEASON.rewards).map(Number).find(t => t > z.tier);
   const cells = Array.from({ length: SEASON.tiers }, (_, i) => { const t = i + 1, r = SEASON.rewards[t];
     return `<i class="${t <= z.tier ? 'on' : ''}${r ? ' rw' : ''}${t === SEASON.tiers ? ' fin' : ''}" title="第 ${t} 階${r ? `：+${r} 代幣` : ''}"></i>`; }).join('');
-  return `<section class="panel season"><h2>第 ${n} 季 <span class="dim sdays">${z.doneDay ? '已通關 🏁' : `還剩 ${left} 天`}</span></h2>
-    <div class="shead"><span class="num stier">${z.tier}<small> / ${SEASON.tiers} 階</small></span>
+  const sb = S.sboss[n];
+  return fold('season', `第 ${n} 季`, `${z.doneDay ? '已通關 🏁' : `<b class="num">${z.tier}</b> / ${SEASON.tiers} 階`}${sb?.killDay ? '' : `・Boss 剩 <b class="num">${fmt(sb ? sb.hp - sb.dmg : SBOSS.hp)}</b> 血`}`, `<p class="hint" style="margin:0 0 8px">${z.doneDay ? '這季已經通關，' : ''}還剩 ${left} 天。</p><div class="shead"><span class="num stier">${z.tier}<small> / ${SEASON.tiers} 階</small></span>
       <span class="dim">${z.tier >= SEASON.tiers ? `這季拿了 ${fmt(z.coins)} 代幣` : `下一階還要 <b class="num">${fmt(SEASON.tierXp - into)}</b> XP${nextR ? `・第 ${nextR} 階 +${SEASON.rewards[nextR]} 代幣` : ''}`}</span></div>
     <div class="bar"><i style="width:${into / SEASON.tierXp * 100}%"></i></div>
     <div class="strack" aria-hidden="true">${cells}</div>
-    <p class="hint" style="margin:8px 0 0">這季拿到的所有 XP 都會推進通行證，每 ${SEASON.days / 7} 週換一季。</p>${sbossHTML(S, n, tk)}</section>`;
+    <p class="hint" style="margin:8px 0 0">這季拿到的所有 XP 都會推進通行證，每 ${SEASON.days / 7} 週換一季。</p>${sbossHTML(S, n, tk)}`, 'season');
 }
 function chestLine(S, tk) {
   if (tk < CHEST.since) return '';
@@ -6126,6 +6143,8 @@ document.addEventListener('click', e => {
   else if (act === 'jmore') { const a = t.closest('.jent'); a.classList.toggle('open'); t.textContent = a.classList.contains('open') ? '收起' : '展開'; }
   else if (act === 'wwopen') wwOpen();
   else if (act === 'spopen') spOpen();
+  else if (act === 'foldall') { foldSet(FOLDS, !!t.dataset.on); render(); }
+  else if (act === 'logall') { foldSet(['log'], !!t.dataset.on); render(); }
   else if (act === 'tlmore') { tl.more += 14; render(); }
   else if (act === 'tlj') { Object.assign(jf, { day: t.dataset.day, tag: '', month: monthsAgo(t.dataset.day), view: 'mine' }); goTab('journal'); }
   else if (act === 'tle') { Object.assign(sf, { month: monthsAgo(t.dataset.day), cat: '', more: 31 }); goTab('spend'); }
@@ -6363,7 +6382,9 @@ document.addEventListener('change', e => {
 });
 
 document.addEventListener('toggle', e => {
-  const d = e.target; if (!d.classList || !d.classList.contains('bcat')) return;
+  const d = e.target; if (!d.classList) return;
+  if (d.dataset.fold) { if (foldOpen(d.dataset.fold) !== d.open) foldSet([d.dataset.fold], d.open); return; }
+  if (!d.classList.contains('bcat')) return;
   const open = badgeOpen(); d.open ? open.add(d.dataset.cat) : open.delete(d.dataset.cat); lsSet(BADGE_OPEN, JSON.stringify([...open]));
 }, true);
 document.addEventListener('input', e => {
