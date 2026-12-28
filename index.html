@@ -796,6 +796,15 @@ textarea.in.jwb{font-family:var(--ff-zh);font-size:17px;line-height:1.75;min-hei
 .tlw p{margin:4px 0 0;color:var(--chalk-dim);line-height:1.6;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .tlchips{display:flex;flex-wrap:wrap;gap:5px}
 .tlchips span{font-size:13.5px;padding:2px 9px;border-radius:99px;background:rgba(255,255,255,.07);color:var(--chalk-dim)}
+.srw{gap:10px}
+.srw .hint{margin:0}
+.srw mark{background:rgba(246,220,147,.3);color:inherit;border-radius:3px}
+.sri{border-bottom:1px dashed var(--chalk-faint)}
+.sri>button{width:100%;display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:center;background:none;border:0;padding:10px 0;text-align:left;min-height:44px}
+.sri .i{font-size:19px;text-align:center}
+.sri .ttl b{font-weight:600;overflow-wrap:anywhere}
+.sri .ttl small{display:block;font-size:13.5px;color:var(--chalk-dim);overflow-wrap:anywhere}
+.sri .tld{margin:0 0 12px}
 .tlann{margin:0;color:var(--rose-hi);font-size:17px}
 .tlx.jent{background:none;border-radius:0;border-left:3px solid var(--rose);padding:0 0 0 10px;margin:0}
 .tlx.jent .jt{margin:2px 0 0}
@@ -1151,7 +1160,7 @@ if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw
    ========================================================= */
 /* 版本號：每次修改這個檔案都要 +1，並同步更新 version.json 的 build。
    Android App 會比對這個數字，有新版就自動下載。 */
-const APP_BUILD = 31;
+const APP_BUILD = 32;
 const LS_KEY = 'goal.v1';
 const TAB_KEY = 'goal.tab';
 /* 手機底部只放 5 個分頁：日記、影劇、徽章牆、紀錄、設定收進「我的」，頁面上方有子分頁 */
@@ -1162,7 +1171,7 @@ const GROUPS = [
   { name: '我的', icon: '👤', ids: ['badges', 'shop', 'history', 'settings'], key: 'goal.meTab', def: 'badges' }];
 const groupOf = id => GROUPS.find(g => g.ids.includes(id));
 const groupTab = g => { const t = lsGet(g.key); return g.ids.includes(t) ? t : g.def; };
-function goTab(id) { tab = id; lsSet(TAB_KEY, id); const g = groupOf(id); if (g) lsSet(g.key, id); render(); scrollTo({ top: 0 }); }
+function goTab(id) { if (document.querySelector('.srv')) wwClose(); tab = id; lsSet(TAB_KEY, id); const g = groupOf(id); if (g) lsSet(g.key, id); render(); scrollTo({ top: 0 }); }
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = n => Number(n || 0).toLocaleString('en-US');
@@ -3542,7 +3551,7 @@ function viewHistory(S) {
     const list = groups[k].sort((a, b) => tms(b.ts) - tms(a.ts));
     return `<div class="day"><div class="dayhead"><b>${dayLabel(k)}</b><span>${k}　+${fmt(S.days[k]?.xp || 0)} XP</span></div><ul class="log">${list.map(e => logItem(e, S)).join('')}</ul></div>`;
   }).join('');
-  return `${recapPanel(S)}${weekReview(S)}<section class="panel"><h2>全部紀錄</h2><p class="hint">一天從凌晨 ${state.settings.dayStartHour} 點開始算。刪掉的紀錄會讓數字重新計算，但已拿到的徽章不會收回。</p>
+  return `${recapPanel(S)}${weekReview(S)}<section class="panel"><div class="rhead" style="margin-bottom:4px"><h2>全部紀錄</h2><button class="btn btn-ghost btn-sm" data-act="sropen">🔍 搜尋</button></div><p class="hint">一天從凌晨 ${state.settings.dayStartHour} 點開始算。刪掉的紀錄會讓數字重新計算，但已拿到的徽章不會收回。</p>
     ${body || '<p class="empty">還沒有任何紀錄。</p>'}
     ${keys.length > historyDays ? `<div style="margin-top:16px"><button class="btn btn-ghost" data-act="more">顯示更早的紀錄</button></div>` : ''}</section>`;
 }
@@ -4362,8 +4371,9 @@ function lifePanel(S, tk) {
 /* ---------- 「生活 → 時間軸」（build 28） ----------
    一天一張卡：日記、影劇、花費、打卡、徽章都從 state.events 整理，不另外存。日記內容跟日記分頁一樣，這台裝置解開了才看得到（fillJournal()）。 */
 const tl = { view: 'me', kind: 'all', us: 'all', month: '', more: 14 };   // 時間軸的篩選（不存）
+const lifeBlank = () => ({ journal: [], watch: [], expense: [], habits: {}, lc: 0, focus: 0, crits: 0, share: 0, badges: [] });
 function lifeIndex() {
-  const o = {}, at = k => o[k] ||= { journal: [], watch: [], expense: [], habits: {}, lc: 0, focus: 0, crits: 0, share: 0, badges: [] };
+  const o = {}, at = k => o[k] ||= lifeBlank();
   for (const e of [...state.events].sort((a, b) => tms(a.ts) - tms(b.ts))) {
     if (e.type === 'journal' || e.type === 'watch' || e.type === 'expense') at(e.day)[e.type].push(e);
     else if (e.type === 'habit') { const d = at(dayKey(e.ts)); d.habits[e.habit] = (d.habits[e.habit] || 0) + 1; }
@@ -4405,7 +4415,7 @@ function viewLife(S) {
   let mk = ''; const list = keys.slice(0, tl.more).map(k => { const h = k.slice(0, 7) !== mk ? `<h3 class="tlm">${recapLabel(mk = k.slice(0, 7))}</h3>` : ''; return h + dayCard(k, ix[k], S); }).join('');
   return `${tlViewSeg()}${lifePanel(S, tk)}
     ${mem.length ? `<section class="panel"><h2>💭 以前的今天</h2>${mem.map(x => dayCard(x.k, ix[x.k], S, x.label)).join('')}</section>` : ''}
-    <section class="panel"><div class="rhead"><h2>生活時間軸</h2><select class="in tlsel" id="tlmonth" aria-label="跳到哪個月"><option value="">從最近開始</option>${months.map(m => `<option value="${m}" ${tl.month === m ? 'selected' : ''}>${recapLabel(m)}</option>`).join('')}</select></div>
+    <section class="panel"><div class="rhead"><h2>生活時間軸</h2><button class="btn btn-ghost btn-sm" data-act="sropen">🔍 搜尋</button><select class="in tlsel" id="tlmonth" aria-label="跳到哪個月"><option value="">從最近開始</option>${months.map(m => `<option value="${m}" ${tl.month === m ? 'selected' : ''}>${recapLabel(m)}</option>`).join('')}</select></div>
       <div class="seg zh" role="radiogroup" aria-label="只看">${[['all', '全部'], ['journal', '日記'], ['watch', '影劇'], ['expense', '記帳']].map(([v, n]) => `<label style="--dc:var(--chalk)"><input type="radio" name="tlkind" value="${v}" ${tl.kind === v ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div>
       ${list || '<p class="empty">還沒有紀錄。從上面挑一個，記下今天的一件小事。</p>'}
       ${keys.length > tl.more ? '<div class="btns" style="margin-top:14px"><button class="btn btn-ghost" data-act="tlmore">看更早的日子</button></div>' : ''}</section>${state.events.some(e => e.type === 'watch' && e.poster) ? tmdbCredit() : ''}`;
@@ -4467,6 +4477,66 @@ function viewCoupleLife() {
       <div class="seg zh" role="radiogroup" aria-label="只看">${[['all', '全部'], ['journal', '日記'], ['watch', '影劇'], ['qa', '問答']].map(([v, t]) => `<label style="--dc:var(--rose)"><input type="radio" name="tluskind" value="${v}" ${tl.us === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div>
       ${load}${list || (load ? '' : `<p class="empty">這裡還是空的。分享一篇日記給${pn}，或一起回答今天的問題。</p>`)}
       ${keys.length > tl.more ? '<div class="btns" style="margin-top:14px"><button class="btn btn-ghost" data-act="tlmore">看更早的日子</button></div>' : ''}</section>${party.wTitles.some(t => t.poster) ? tmdbCredit() : ''}`;
+}
+/* ---------- 搜尋以前的紀錄（build 32） ----------
+   每次打字從 state.events 現找，不建索引、不存關鍵字。日記在這台裝置解開了才找得到內文，解開的字只放在記憶體（jc.plain）。 */
+const sr = { seq: 0, more: 40, timer: 0 }, SR_MORE = 40;
+const srTerms = q => str(q, 80).toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6);
+const srHit = (terms, text) => { const t = text.toLowerCase(); return terms.every(w => t.includes(w)); };
+function srMark(text, terms) {   // 找到的字加底色；每一段都經過 esc()
+  const low = text.toLowerCase(), hit = new Set(); if (low.length !== text.length) return esc(text);
+  for (const w of terms) for (let i = low.indexOf(w); i >= 0; i = low.indexOf(w, i + w.length)) for (let j = 0; j < w.length; j++) hit.add(i + j);
+  let out = '', i = 0; while (i < text.length) { const on = hit.has(i); let j = i; while (j < text.length && hit.has(j) === on) j++; out += on ? `<mark>${esc(text.slice(i, j))}</mark>` : esc(text.slice(i, j)); i = j; }
+  return out;
+}
+function srSnip(text, terms) { const t = text.replace(/\s+/g, ' '), low = t.toLowerCase(), at = Math.min(...terms.map(w => low.indexOf(w)).filter(i => i >= 0)), a = Number.isFinite(at) ? Math.max(0, at - 18) : 0; return (a ? '…' : '') + srMark(t.slice(a, a + 90), terms) + (t.length > a + 90 ? '…' : ''); }
+function srEntries() {   // 日記以外的：{ day, ts, icon, title, body }；同一天同一件事合併成 ×n
+  const out = [], same = {};
+  for (const e of state.events) {
+    if (e.type === 'journal') continue;
+    const day = e.type === 'watch' || e.type === 'expense' ? e.day : dayKey(e.ts), title = eventTitle(e), k = `${day}|${e.type}|${title}`;
+    if (e.type !== 'watch' && e.type !== 'expense' && same[k]) { same[k].n++; continue; }
+    const it = { day, ts: tms(e.ts), icon: eventIcon(e), title, body: [e.type === 'watch' ? e.orig : '', e.review, e.note].filter(x => typeof x === 'string' && x).join(' '), n: 1 };
+    same[k] = it; out.push(it);
+  }
+  for (const [id, ts] of Object.entries(state.unlocked)) if (ACH_BY_ID[id]) out.push({ day: dayKey(ts), ts: tms(ts), icon: '🏅', title: `徽章：${ACH_BY_ID[id].name}`, body: ACH_BY_ID[id].desc, n: 1 });
+  return out;
+}
+const srJournal = (e, v) => ({ day: e.day, ts: tms(e.ts), icon: MOODS[e.mood]?.[0] || '📔', title: v?.t || '日記', body: [v?.b, (e.tags || []).map(t => '#' + t).join(' ')].filter(Boolean).join(' '), n: 1 });
+function srOpen() {
+  const ov = wwShell('搜尋以前的紀錄'); ov.classList.add('srv'); sr.more = SR_MORE;
+  ov.innerHTML = `<div class="jw srw"><div class="jwh"><b>搜尋以前的紀錄</b><button type="button" class="btn btn-ghost" data-act="wwclose">關閉</button></div>
+    <input class="in" id="srq" type="search" enterkeyhint="search" autocomplete="off" maxlength="80" placeholder="片名、日記裡的字、備註、習慣…" aria-label="要找什麼">
+    <p class="hint" id="srs" role="status"></p><div id="srl"></div></div>`;
+  srRun(); ov.querySelector('#srq').focus();
+}
+async function srRun() {
+  const seq = ++sr.seq, box = $('#srl'), st = $('#srs'); if (!box) return;
+  const terms = srTerms($('#srq').value), js = journals(), key = jState(), open = key === 'open';
+  if (js.length && key === 'loading') { clearTimeout(sr.timer); sr.timer = setTimeout(srRun, 120); return; }   // 日記金鑰還在讀，馬上再試
+  const lock = js.length && !open ? ' 日記還鎖著，只找得到標籤。<button class="mini" data-act="srjournal">去打開日記</button>' : '';
+  if (!terms.length) { box.innerHTML = ''; st.innerHTML = `日記、影劇、記帳、解題、打卡和徽章一起找。用空格分開，可以同時找好幾個字。${lock}`; return; }
+  const hits = srEntries().filter(x => srHit(terms, `${x.title} ${x.body}`));
+  const paint = note => {
+    hits.sort((a, b) => a.day < b.day ? 1 : a.day > b.day ? -1 : b.ts - a.ts);
+    st.innerHTML = `${hits.length ? `找到 <b class="num">${fmt(hits.length)}</b> 筆` : note ? '' : '沒有找到，換個字試試。'}${note}${lock}`;
+    box.innerHTML = hits.slice(0, sr.more).map(x => `<div class="sri"><button data-act="srday" data-day="${x.day}" aria-expanded="false"><span class="i" aria-hidden="true">${esc(x.icon)}</span><span class="ttl"><b>${srMark(x.title, terms)}${x.n > 1 ? ` ×${x.n}` : ''}</b>${x.body ? `<small>${srSnip(x.body, terms)}</small>` : ''}</span><span class="dim num">${x.day.slice(0, 4) === todayKey().slice(0, 4) ? x.day.slice(5).replace('-', '/') : x.day.replace(/-/g, '/')}</span></button></div>`).join('')
+      + (hits.length > sr.more ? '<div class="btns" style="margin-top:12px"><button class="btn btn-ghost" data-act="srmore">顯示更多</button></div>' : '');
+  };
+  const add = (e, v) => { const x = srJournal(e, v); if (srHit(terms, `${x.title} ${x.body}`)) hits.push(x); };
+  const wait = []; for (const e of js) { const c = jCached(e); if (c || !open) add(e, c); else wait.push(e); }
+  if (!wait.length) { paint(''); return; }
+  paint('・正在翻日記…'); let bad = 0;
+  for (let i = 0; i < wait.length; i += 50) {   // 分批解密，畫面才不會卡住；又打了新的字就停
+    const got = await Promise.all(wait.slice(i, i + 50).map(e => jDecrypt(e).catch(() => { bad++; return null; })));
+    if (seq !== sr.seq || !box.isConnected) return; got.forEach((v, j) => add(wait[i + j], v));
+  }
+  paint(bad ? `・有 ${bad} 篇日記打不開，沒有找` : '');
+}
+function srDay(btn) {   // 點一筆：在下面展開那天的卡片
+  const row = btn.parentElement, old = row.querySelector('.tld'); btn.setAttribute('aria-expanded', old ? 'false' : 'true');
+  if (old) { old.remove(); return; }
+  const k = btn.dataset.day; row.insertAdjacentHTML('beforeend', dayCard(k, lifeIndex()[k] || lifeBlank(), compute())); fillJournal();
 }
 const monthsAgo = k => { const [y, m] = todayKey().split('-').map(Number), [a, b] = k.split('-').map(Number); return Math.max(0, (y - a) * 12 + m - b); };
 /* ---------- 「生活 → 日記」 ---------- */
@@ -6177,6 +6247,10 @@ document.addEventListener('click', e => {
   else if (act === 'spopen') spOpen();
   else if (act === 'foldall') { foldSet(FOLDS, !!t.dataset.on); render(); }
   else if (act === 'logall') { foldSet(['log'], !!t.dataset.on); render(); }
+  else if (act === 'sropen') srOpen();
+  else if (act === 'srday') srDay(t);
+  else if (act === 'srmore') { sr.more += SR_MORE; srRun(); }
+  else if (act === 'srjournal') { jf.view = 'mine'; goTab('journal'); }
   else if (act === 'tlmore') { tl.more += 14; render(); }
   else if (act === 'tlj') { Object.assign(jf, { day: t.dataset.day, tag: '', month: monthsAgo(t.dataset.day), view: 'mine' }); goTab('journal'); }
   else if (act === 'tle') { Object.assign(sf, { month: monthsAgo(t.dataset.day), cat: '', more: 31 }); goTab('spend'); }
@@ -6428,6 +6502,7 @@ document.addEventListener('input', e => {
   if (e.target.closest && e.target.closest('.xreply')) { cpUI.drafts[e.target.closest('.xreply').dataset.entry] = e.target.value; return; }
   if (e.target.closest && e.target.closest('#jwform')) { jwInput(); return; }
   if (e.target.closest && e.target.closest('#wwform')) { wwCount(); return; }
+  if (e.target.id === 'srq') { clearTimeout(sr.timer); sr.more = SR_MORE; sr.timer = setTimeout(srRun, 160); return; }
   if (e.target.id === 'pq') { pf.q = e.target.value; const ul = $('#plist'); if (ul) ul.innerHTML = problemRows(compute()); }
 });
 document.addEventListener('keydown', e => {

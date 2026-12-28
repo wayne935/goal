@@ -1,0 +1,33 @@
+// 搜尋以前的紀錄（build 32）的瀏覽器測試，不連網路。用法：node sync/test/search-test.mjs   需要 playwright。
+import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const html = readFileSync(process.argv[2] || fileURLToPath(new URL('../../index.html', import.meta.url)), 'utf8'), shots = process.env.SHOTS;
+let pass = 0, fail = 0; const ok = (n, c, i = '') => { c ? pass++ : fail++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n}${c ? '' : '  ' + JSON.stringify(i).slice(0, 500)}`); };
+const b = await chromium.launch(), errs = [], reqs = [], ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce', timezoneId: 'Asia/Taipei', locale: 'zh-TW', serviceWorkers: 'block' });
+await ctx.clock.setFixedTime(new Date('2026-12-28T20:00:00+08:00'));
+await ctx.route('**/*', r => { const u = r.request().url(); if (u === 'http://localhost:8765/') return r.fulfill({ contentType: 'text/html', body: html }); reqs.push(u + (r.request().postData() || '')); return r.abort(); });
+const T = (d, h = 12) => `${d}T${h}:00:00+08:00`, H = (id, d, h) => ({ id, type: 'habit', habit: h, ts: T(d, 12), source: 'manual' });
+const events = [{ id: 'w1', type: 'watch', ts: T('2025-06-01'), day: '2025-06-01', media: 'movie', title: '星際效應', orig: 'Interstellar', rating: 9, review: '前面有點慢，但是黑洞那一段配樂一出來就起雞皮疙瘩。'.repeat(3), words: 60 },
+  { id: 'w2', type: 'watch', ts: T('2026-10-01'), day: '2026-10-01', media: 'movie', title: '<img src=x onerror=alert(1)>', rating: 5, review: '普通', words: 2 }, { id: 'e1', type: 'expense', ts: T('2026-12-01'), day: '2026-12-01', amount: 320, cat: 'food', note: '和同事吃拉麵' },
+  { id: 'l1', type: 'leetcode', ts: T('2026-11-11'), problem: { id: 1, slug: 'two-sum', title: 'Two Sum', difficulty: 'easy', tags: [] }, verdict: 'accepted', source: 'manual', reviewer: 'manual' }, H('h1', '2026-11-12', 'water'), H('h2', '2026-11-12', 'water'), H('h3', '2026-11-13', 'water'),
+  ...Array.from({ length: 60 }, (_, i) => H('b' + i, new Date(Date.UTC(2026, 7, 1) + i * 864e5).toISOString().slice(0, 10), 'bass'))];
+await ctx.addInitScript(s => { if (!localStorage.getItem('goal.v1')) localStorage.setItem('goal.v1', s); }, JSON.stringify({ events, settings: { hideLinkTip: true } }));
+const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); const load = async () => { await p.goto('http://localhost:8765/'); await p.waitForFunction(() => window.__goal && !booting); await p.evaluate(() => { celebrations.length = 0; closeCelebration(true); }); }; await load();
+await p.evaluate(async () => { const { key } = {}; goTab('journal'); }); for (const i of await p.locator('#jsetup input').all()) await i.fill('test1234'); await p.click('#jsetup button[type=submit]'); await p.click('[data-act=jcodeok]', { timeout: 30000 });
+await p.evaluate(async () => { for (let i = 0; i < 230; i++) { const id = 'j' + i, day = addDays('2026-12-20', -i); addEvent({ id, type: 'journal', ts: `${day}T21:00:00+08:00`, day, words: 20, mood: 4, tags: i === 7 ? ['旅行'] : [], enc: await jSeal(id, { t: i === 222 ? '海邊的一天' : '', b: i === 222 ? '下午去看海，傍晚的風很涼，<b>拉麵</b>也好吃。' : `第${i}天的日記` }) }); } save(); });
+await load(); const q = async t => { await p.fill('#srq', t); await p.waitForTimeout(250); await p.waitForFunction(() => !document.querySelector('#srs').textContent.includes('正在翻'), null, { timeout: 8000 }); return p.innerText('#srl'); }, n = () => p.locator('.sri').count();
+await p.evaluate(() => goTab('life')); await p.click('[data-act=sropen]'); ok('打開後游標在搜尋格、先說明能找什麼', await p.evaluate(() => document.activeElement.id) === 'srq' && (await p.innerText('#srs')).includes('日記、影劇'));
+ok('重新整理後解密過的都忘了', await p.evaluate(() => [...jc.plain.keys()].length < 40)); let t = await q('看海'); ok('找得到 230 篇裡很久以前的日記內文', await n() === 1 && t.includes('海邊的一天') && t.includes('下午去看海'), t);
+t = await q('拉麵'); ok('日記和記帳備註一起找，新的在前面', await n() === 2 && t.indexOf('同事') < t.indexOf('海邊')); ok('找到的字有標出來，內容沒有變成 HTML', await p.locator('#srl mark').count() === 2 && await p.locator('#srl b b').count() === 0 && t.includes('<b>拉麵')); if (shots) await p.screenshot({ path: `${shots}/search.png` });
+t = await q('interSTELLAR'); ok('英文原名、不分大小寫', await n() === 1 && t.includes('2025/06/01'), t); await q('黑洞 配樂'); ok('兩個字都要有', await n() === 1); await q('黑洞 海邊'); ok('只有一個字符合的不算', await n() === 0 && (await p.innerText('#srs')).includes('沒有找到'));
+t = await q('onerror'); ok('片名是別人的字也安全', t.includes('<img src=x') && await p.locator('#srl img').count() === 0); await q('two sum'); ok('找得到解題', await n() >= 1); await q('旅行'); ok('找得到標籤', await n() === 1);
+t = await q('喝一杯水'); ok('同一天的打卡合併成 ×2', await n() === 2 && t.includes('×2'), t); await q('貝斯'); const a = await n(); await p.click('[data-act=srmore]'); await p.waitForTimeout(100); ok('太多先顯示 40 筆，可以再看', a === 40 && await n() >= 60, [a, await n()]);
+await q('看海'); await p.click('.sri > button'); await p.waitForFunction(() => document.querySelector('.sri .tlj .jt')?.textContent === '海邊的一天'); ok('點一筆會展開那天的卡片', await p.locator('.sri .tld').count() === 1); await p.click('.sri > button'); ok('再點一次收起來', await p.locator('.sri .tld').count() === 0);
+await p.click('.sri > button'); await p.click('.sri [data-act=tlj]'); ok('從卡片到那天的日記，搜尋會關掉', await p.locator('.srv').count() === 0 && (await p.innerText('#view')).includes('看全部'));
+await p.evaluate(() => goTab('history')); await p.click('[data-act=sropen]'); await p.locator('#srq').pressSequentially('第1', { delay: 5 }); await p.evaluate(() => { addEvent({ id: 'zz', type: 'habit', habit: 'water', ts: nowISO(), source: 'manual' }); save(); render(QUIET); render(); }); ok('打字時背景更新不會清掉', await p.inputValue('#srq') === '第1' && await p.evaluate(() => document.activeElement.id) === 'srq');
+ok('沒有左右溢出', await p.evaluate(() => document.querySelector('.srv').scrollWidth <= innerWidth)); await p.keyboard.press('Escape'); ok('Esc 關掉', await p.locator('.srv').count() === 0);
+ok('關鍵字沒有存起來、沒有傳出去', !(await p.evaluate(() => JSON.stringify(localStorage))).includes('看海') && !reqs.some(u => /看海|拉麵|%E7%9C%8B/.test(u)));
+await p.evaluate(() => jLock()); await p.click('[data-act=sropen]'); await q('看海'); ok('日記鎖起來就找不到內文，也有說明', await n() === 0 && (await p.innerText('#srs')).includes('日記還鎖著')); await q('旅行'); ok('鎖著還是找得到標籤', await n() === 1); await p.click('[data-act=srjournal]'); ok('可以直接去打開日記', await p.locator('#junlock').count() === 1);
+ok('沒有 JS 錯誤', !errs.length, errs); console.log(`${pass} 項通過，${fail} 項失敗`); await b.close(); process.exit(fail ? 1 : 0);
