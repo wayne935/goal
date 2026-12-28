@@ -95,4 +95,4 @@
 - **build 32 搜尋（2026-12-29）**：`srOpen()` / `srRun()` / `srEntries()`，入口在時間軸和「全部紀錄」；測試 `node sync/test/search-test.mjs`。
 - **build 31 穩定性（2026-12-29）**：`netFetch()`、`sbToken()` 只在憑證真的失效時登出、`sw.js` 弱網路和伺服器出錯時用上次存的、空間滿了會提醒、`focusKey()` / `focusBack()` / `dialogBox()`、次要文字對比。測試 `offline-keyboard-test.mjs`、`upgrade-test.mjs`。
   - 已知取捨：網路超過 5 秒沒回應時，網頁會先開上次存的版本，新版下次打開才會看到。
-  - **下一步**：等使用者在實機用過 build 26～36。需要使用者決定的：情侶一起記帳（方案在 PLAN 12.1）、照片（PLAN 12.2）。
+  - **下一步**：等使用者在實機用過 build 26～36。需要使用者決定的：情侶一起記帳（方案在 PLAN 12.1）、照片（PLAN 12.2）、刪改習慣要不要影響以前的分數、簡單模式和簡化項目（PLAN 12.3）。
