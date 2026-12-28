@@ -135,8 +135,20 @@ const both = async (a, b) => { await a.sync(); await b.sync(); await a.sync(); a
 
 { console.log('\n— 從正式的舊資料升級、每個分頁都打得開');
   const c = new Cloud(); const pc = await device(c, { state: { version: 1, events: [custom('a', 10, 10, 30)]} }); await pc.open();
-  const bad = await pc.run(() => { const out = []; for (const t of ['today', 'problems', 'journal', 'watch', 'badges', 'boss', 'shop', 'history', 'settings']) { tab = t; render(); if (document.querySelector('#view').textContent.includes('這一頁顯示不出來')) out.push(t); } return out; });
+  const bad = await pc.run(() => { const out = []; for (const t of ['today', 'life', 'problems', 'journal', 'watch', 'spend', 'badges', 'boss', 'shop', 'history', 'settings']) { tab = t; render(); if (document.querySelector('#view').textContent.includes('這一頁顯示不出來')) out.push(t); } return out; });
   ok('分頁正常', bad.length === 0, bad); await pc.ctx.close(); }
+
+{ console.log('\n— 記帳：兩台都記、改、刪，獎勵只發一次');
+  const c = new Cloud(), pc = await device(c), ph = await device(c); await pc.open(); await ph.open(); await both(pc, ph);
+  const x0 = (await pc.get()).xp, put = (d, id, amount, back = 0) => d.run(([id, amount, back]) => { addEvent({ id, type: 'expense', ts: nowISO(), day: addDays(todayKey(), -back), amount, ...(amount ? { cat: 'food' } : {}) }); commit(); }, [id, amount, back]);
+  await put(pc, 'e-pc', 100); await put(ph, 'e-ph', 200); await put(ph, 'e-zero', 0); let [a, b] = await both(pc, ph);
+  ok('兩台同一天各記一次，只發一次', a.xp - x0 === 4 && b.xp === a.xp && a.coins === b.coins, [x0, a.xp, b.xp, a.coins, b.coins]);
+  await pc.run(() => { const i = state.events.findIndex(e => e.id === 'e-pc'); state.events[i] = { ...state.events[i], amount: 150, editedAt: nowISO() }; commit(); }); [a, b] = await both(pc, ph);
+  ok('改金額：另一台收得到、獎勵不變', a.xp - x0 === 4 && b.xp === a.xp && await ph.run(() => state.events.find(e => e.id === 'e-pc').amount) === 150);
+  await ph.run(() => removeEvent('e-pc')); [a, b] = await both(pc, ph); ok('刪掉拿到獎勵的那筆，換同一天的下一筆拿', a.xp - x0 === 4 && b.xp === a.xp && a.coins === b.coins, [a.xp, b.xp]);
+  await put(pc, 'e-y1', 50, 1); await put(ph, 'e-y2', 50, 1); await put(ph, 'e-old', 50, 5); [a, b] = await both(pc, ph); ok('昨天補記一次、更早的不發', a.xp - x0 === 8 && b.xp === a.xp, [a.xp - x0, b.xp - x0]);
+  await ph.run(() => ['e-ph', 'e-zero', 'e-y1', 'e-y2', 'e-old'].forEach(removeEvent)); [a, b] = await both(pc, ph); ok('全部刪掉就回推', a.xp === x0 && b.xp === x0, [a.xp, b.xp]);
+  await pc.ctx.close(); await ph.ctx.close(); }
 
 { console.log('\n— 整份核對：翻頁途中別台刪除、雲端一頁給得比較少');
   const c = new Cloud(); for (let i = 0; i < 1300; i++) c.put(custom('e' + String(i).padStart(4, '0'), 1, 1, 48 + i / 100)); const pc = await device(c); await pc.open();
