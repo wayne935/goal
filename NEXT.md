@@ -1,6 +1,6 @@
 # 接下來要實作的事
 
-> 更新：2026-12-29　｜　目前網頁 build 29，原生 NATIVE_VERSION 6（`version.json` 的 minNative 6）
+> 更新：2026-12-29　｜　目前網頁 build 30，原生 NATIVE_VERSION 6（`version.json` 的 minNative 6）
 > 先讀 `CLAUDE.md`（架構、發佈規則、測試方法）。設計理由與研究依據在 `PLAN.md` 第 8 節。
 
 ## 目前狀態
@@ -84,4 +84,7 @@
 
 - **build 29 我們的時間軸（2026-12-29，PLAN 11.6）**：`tl.view`、`viewCoupleLife()`、`coupleIndex()`、`coupleDates()`、`cpDeep()`、`cpUI.only`。測試 `node sync/test/couple-life-test.mjs`。
   - 已知取捨：交換日記最多拉最近 500 篇、對方分享的心情只有 60 天；時間軸上的日記點進去才能回覆，只看一篇時不會把「新的」清掉。
-  - **下一步**：「今天」頁瘦身（PLAN 第 12 節第 6 項）。
+
+- **build 30「今天」頁瘦身（2026-12-29）**：`fold()` / `foldOpen()` / `FOLDS`、今天的紀錄先顯示 3 筆（`LOG_SHORT`）、手機打卡格圖示和名字同一行。測試 `node sync/test/today-test.mjs`。
+  - 已知取捨：每台裝置各自記哪幾塊打開；沒有移除任何功能，也沒有改面板順序。
+  - **下一步**：檢查 build 29、30 有沒有漏掉的問題，再做無障礙和離線體驗的檢查。需要使用者決定的：情侶一起記帳（SQL）、照片（Storage）。

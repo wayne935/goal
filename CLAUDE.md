@@ -48,6 +48,7 @@
 - 選項的寫法：只有開 / 關用 `sw(attrs, on)` 開關（讀 `t.checked`）；2～4 個短選項用 `.seg` 分段按鈕（中文字加 `zh`）；長清單才用 `<select class="in">`（已用 `base-select` 美化，不支援的瀏覽器退回原生）。
 - 字體：`--ff-zh` 是 Nunito（英文）→ 昭源甜圓（中文），數字 `--ff-num` 是 Barlow Condensed。
 - 「今天」頁（`viewToday()`）：新面板要包進 `slot(順序, html)`，手機一欄時照順序排；一次性的提示寫成一行的 `.note` 放進 `.notes`，不要再做整塊的 callout 把打卡格往下擠。
+- 「今天」頁次要的面板用 `fold(key, 標題, 摘要, html)`（build 30）：960px 以下預設收起來，摘要要能一眼看出需不需要展開；開關過的記在 localStorage `goal.fold`，新的 key 要加進 `FOLDS`。
 - 顏色用 `:root` 的 CSS 變數；手機版斷點是 720px，手機底部分頁列是 5 個（今天、生活、惡習、題單、我的），`GROUPS` 把時間軸 / 日記 / 影劇 / 記帳收進「生活」、徽章牆 / 商店 / 紀錄 / 設定收進「我的」，桌面是 11 個（1180px 以下只留文字）；切分頁一律用 `goTab(id)`；新增分頁前先想能不能收進這兩組。
 - 動畫都要尊重 `reducedMotion()`；音效用 `chime(kind)`，震動用 `haptic(kind)`。
 
@@ -61,6 +62,7 @@
 - 測記帳：`node sync/test/spend-test.mjs`（不連網路，約 15 秒）。
 - 測時間軸和回憶：`node sync/test/life-test.mjs`。
 - 測情侶隊的時間軸和隱私：`node sync/test/couple-life-test.mjs`（兩個帳號、假的 Supabase）。
+- 測「今天」頁的收合：`node sync/test/today-test.mjs`。
 - 測影劇：雲端 session 連不到 TMDB（api.themoviedb.org、image.tmdb.org 都被擋），用 Playwright 的 `route` 攔 `…supabase.co/functions/v1/tmdb?path=…` 回假的搜尋結果（記得放幾筆壞資料：person、`javascript:` 海報、`<img onerror>` 片名），`image.tmdb.org` 回一張假圖。代轉函式本身用 `node sync/test/tmdb-function-test.mjs` 測。
 - 改了 SQL 可以在本機測：雲端環境有 PostgreSQL 16，建一個假的 `auth` schema（`auth.users`、用 `request.jwt.claim.sub` 實作 `auth.uid()`）和 `anon` / `authenticated` 角色，再 `set role authenticated` 模擬不同使用者。
 - 測多天的邏輯：改 localStorage 的 `goal.v1`（例如把 Boss 的 `createdAt` 或事件的 `ts` 往前調）後重新整理。測完 `localStorage.clear()`。
