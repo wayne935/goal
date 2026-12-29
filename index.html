@@ -1187,7 +1187,7 @@ if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw
    ========================================================= */
 /* 版本號：每次修改這個檔案都要 +1，並同步更新 version.json 的 build。
    Android App 會比對這個數字，有新版就自動下載。 */
-const APP_BUILD = 41;
+const APP_BUILD = 42;
 const LS_KEY = 'goal.v1';
 const TAB_KEY = 'goal.tab';
 /* 手機底部只放 5 個分頁：日記、影劇、徽章牆、紀錄、設定收進「我的」，頁面上方有子分頁 */
@@ -1195,7 +1195,8 @@ const SKILL_SEEN = 'goal.skillSeen', SBOSS_SEEN = 'goal.sbossSeen';
 /* 手機底部放不下的分頁收成兩組，組裡的分頁變成頁面最上面的子分頁，記得上次看哪一個 */
 const GROUPS = [
   { name: '生活', icon: '🌿', ids: ['life', 'journal', 'watch', 'spend'], key: 'goal.lifeTab', def: 'life' },
-  { name: '我的', icon: '👤', ids: ['badges', 'shop', 'history', 'settings'], key: 'goal.meTab', def: 'badges' }];
+  { name: '我的', icon: '👤', get ids() { return codeTab() ? ['badges', 'shop', 'history', 'settings'] : ['badges', 'shop', 'problems', 'history', 'settings']; }, key: 'goal.meTab', def: 'badges' }];
+const codeTab = () => codeOn(todayKey()) || Object.keys(state.problems || {}).length > 0 || state.events.some(e => e.type === 'leetcode');   // 不寫題的人，手機底部不放題單（收進「我的」）
 const groupOf = id => GROUPS.find(g => g.ids.includes(id));
 const groupTab = g => { const t = lsGet(g.key); return g.ids.includes(t) ? t : g.def; };
 function goTab(id) { if (document.querySelector('.srv')) wwClose(); tab = id; lsSet(TAB_KEY, id); const g = groupOf(id); if (g) lsSet(g.key, id); render(); scrollTo({ top: 0 }); }
@@ -1596,8 +1597,8 @@ const ACH = [
   { id:'ss_1',       cat:'life', icon:'🏁', name:'第一季通關', desc:'一季內把通行證推到第 30 階',        goal:1,   coins:100, v:s=>s.seasonsDone },
   { id:'ss_3',       cat:'life', icon:'🎖️', name:'老玩家',     desc:'通關 3 季',                         goal:3,   coins:250, v:s=>s.seasonsDone },
   { id:'ss_13',      cat:'life', icon:'🗓️', name:'一整年',     desc:'通關 13 季（差不多一年）',          goal:13,  coins:800, v:s=>s.seasonsDone, legend:true },
-  { id:'sb_1',       cat:'life', icon:'🗡️', name:'季節獵人',   desc:'打倒一隻季節 Boss',                 goal:1,   coins:60,  v:s=>s.sbossKills },
-  { id:'sb_5',       cat:'life', icon:'🌈', name:'五魔全破',   desc:'打倒 5 隻季節 Boss（每一種弱點都打過）', goal:5, coins:300, v:s=>s.sbossKills, legend:true },
+  { id:'sb_1',       cat:'life', icon:'🗡️', name:'季節獵人',   desc:'打倒一隻本季挑戰的 Boss',                 goal:1,   coins:60,  v:s=>s.sbossKills },
+  { id:'sb_5',       cat:'life', icon:'🌈', name:'五魔全破',   desc:'打倒 5 隻本季挑戰的 Boss（每一種弱點都打過）', goal:5, coins:300, v:s=>s.sbossKills, legend:true },
   { id:'ch_10',      cat:'life', icon:'🎁', name:'開箱達人',   desc:'開 10 個寶箱',                      goal:10,  coins:50,  v:s=>s.chestsOpened },
   { id:'ch_legend',  cat:'life', icon:'👑', name:'歐皇',       desc:'開到一次傳說寶箱',                  goal:1,   coins:50,  v:s=>s.chestLegend },
   // 日記（build 22）
@@ -2126,6 +2127,7 @@ function commit() { save(); checkUnlocks(); render(); }
 // 緊急解鎖的紀錄不能刪（刪掉等於取消懲罰）
 const locked = e => (e.type === 'contract_open' && Date.now() - tms(e.ts) >= CONTRACT.undoMs) || (e.type === 'focus' && e.result === 'aborted')
   || e.type === 'gift_send' || e.type === 'witness_verdict';   // 刪掉等於把禮物的代幣拿回來、取消見證結果
+const NATIVE_SRC = new Set(['widget', 'focus']);   // 手機原生端自己會上傳的紀錄
 function removeEvent(id) {
   const i = state.events.findIndex(e => e.id === id); if (i < 0) return;
   if (locked(state.events[i])) { toast(state.events[i].type === 'focus' ? '緊急解鎖的紀錄不能刪除。' : '契約簽下超過 1 小時，不能取消了。'); return; }
@@ -2134,7 +2136,7 @@ function removeEvent(id) {
   if (ev.type === 'watch' && ev.with && isCouple() && party.v5) cwUnshare(ev, true);   // 一起看的心得也收回
   if (ev.type === 'expense' && ev.split) moneySync();   // 兩個人的花費，另一半那邊也拿掉
   toast(`已刪除「${esc(eventTitle(ev))}」`, { label: '復原', fn: () => {
-    state.deleted = state.deleted.filter(x => x !== id); state.events.push(ev); commit(); } });
+    state.deleted = state.deleted.filter(x => x !== id); state.events.push(NATIVE_SRC.has(ev.source) ? { ...ev, undoAt: nowISO() } : ev); commit(); } });
 }
 function logHabit(id, btn) {
   const h = state.habits.find(x => x.id === id); if (!h) return;
@@ -3063,10 +3065,10 @@ function contractInfo(S, tk) {
   const simple = isSimple(), shown = S.contracts.filter(c => c.week === wk || c.end >= addDays(tk, simple ? -7 : -1)).sort((a, b) => tms(a.ts) - tms(b.ts));
   const canOpen = n < CONTRACT.perWeek && contractOptions(S, wk).length > 0;
   if (simple) return { wk, n, fresh: '', shown, canOpen: false, showForm: false, simple };   // 不能再開新的，已經開的一定要顯示到結算
-  return { wk, n, fresh, shown, canOpen, showForm: canOpen && (contractForm || (fresh && !n && lsGet(CONTRACT_SKIP) !== tk)) };
+  return { wk, n, fresh, shown, canOpen, showForm: canOpen && contractForm };
 }
-const contractNudge = (S, tk) => { const c = contractInfo(S, tk); return c.simple || c.shown.length || c.showForm ? '' : `<div class="note"><span>📜 本週還沒開局：押代幣在本週目標上，達成拿回 ${CONTRACT.mult.normal}～${CONTRACT.mult.hard} 倍。</span>
-    <span class="btns"><button class="btn btn-brass btn-sm" data-act="cform">開局</button></span></div>`; };
+const contractNudge = (S, tk) => { const c = contractInfo(S, tk); return c.simple || c.showForm || (c.fresh ? c.n || !c.canOpen || lsGet(CONTRACT_SKIP) === tk : c.shown.length) ? '' : `<div class="note"><span>📜 ${c.fresh ? esc(c.fresh) : '本週還沒開局：'}押代幣在本週目標上，達成拿回 ${CONTRACT.mult.normal}～${CONTRACT.mult.hard} 倍。</span>
+    <span class="btns"><button class="btn btn-brass btn-sm" data-act="cform">開局</button>${c.fresh ? '<button class="btn-x" data-act="cskip" aria-label="今天先不要" title="今天先不要">×</button>' : ''}</span></div>`; };
 function contractPanel(S, tk) {
   const { n, fresh, shown, canOpen, showForm, simple } = contractInfo(S, tk);
   if (!shown.length && !showForm) return '';
@@ -3466,7 +3468,7 @@ function sbossHTML(S, n, tk) {
   const z = S.sboss[n] || { boss: sbossOf(n), hp: SBOSS.hp, dmg: 0, killDay: null, days: {} }, b = z.boss, w = CATS[b.weak];
   const todayHit = z.days[tk] || 0, td = S.days[tk] || emptyDay(), done = Object.keys(CATS).filter(c => (td.catXp[c] || 0) >= SBOSS.catMin);
   return `<div class="sboss${z.killDay ? ' dead' : ''}"><span class="sbi" aria-hidden="true">${b.icon}</span>
-    <div class="sbm"><div class="sbn"><b>季節 Boss：${esc(b.name)}</b><span class="weak" style="--c:${w.color}">弱點：${w.name}</span></div>
+    <div class="sbm"><div class="sbn"><b>本季挑戰：${esc(b.name)}</b><span class="weak" style="--c:${w.color}">弱點：${w.name}</span></div>
       <div class="hp" role="progressbar" aria-label="${esc(b.name)} 剩下的血" aria-valuenow="${z.hp - z.dmg}" aria-valuemin="0" aria-valuemax="${z.hp}"><i style="width:${(1 - z.dmg / z.hp) * 100}%"></i></div>
       <small class="dim">${z.killDay ? `${dayLabel(z.killDay)}打倒了！+${SBOSS.reward.xp} XP、+${SBOSS.reward.coins} 代幣已入帳` : `剩 <b class="num">${fmt(z.hp - z.dmg)}</b> / ${fmt(z.hp)} 血・今天打了 <b class="num">${todayHit}</b> 點`}</small></div></div>
     ${z.killDay ? '' : `<p class="hint sbh">每個領域一天拿到 ${SBOSS.catMin} XP 打 ${SBOSS.dmg} 點（${w.name} ${SBOSS.weakDmg} 點），任務全清再加 ${SBOSS.questDmg}。今天打到的：${done.length ? done.map(c => CATS[c].name).join('、') : '還沒有'}。</p>`}`;
@@ -3738,7 +3740,7 @@ function viewSettings(S) {
         <label class="field" style="width:130px">任務包含解題${sw('id="codeq"', codeOn(addDays(todayKey(), 1)))}</label>
         <label class="field" style="width:140px">生日（月-日）<input class="in num" id="birthday" value="${esc(state.settings.birthday || '')}" placeholder="03-14" maxlength="5" inputmode="numeric"></label></div>
       <p class="hint" style="margin-top:12px;margin-bottom:0">凌晨 2 點做的事會算進前一天，熬夜不會讓連續天數中斷。週一、每月 1 號和生日，「今天」頁會跳出開局畫面${isSimple() ? '（簡單模式不會）' : ''}。</p>
-      <label class="introl simpl"><span><b>簡單模式</b><br>「今天」頁不顯示契約、賽季、季節 Boss 和寶箱的預告。分數照算；進行中的契約和拿到的寶箱還是看得到。登入同一個帳號的裝置會一起換。</span>${sw('id="simple"', isSimple())}</label>
+      <label class="introl simpl"><span><b>簡單模式</b><br>「今天」頁不顯示契約、賽季、本季挑戰和寶箱的預告。分數照算；進行中的契約和拿到的寶箱還是看得到。登入同一個帳號的裝置會一起換。</span>${sw('id="simple"', isSimple())}</label>
       <div class="row" style="margin-top:16px">${[0, 1, 2].map(i => `<label class="field grow">手機小工具按鈕 ${i + 1}<select class="in" data-wh="${i}">${state.habits.filter(h => logMode(h) !== 'focus').map(h => `<option value="${esc(h.id)}" ${widgetHabitIds()[i] === h.id ? 'selected' : ''}>${esc(h.icon)} ${esc(h.name)}</option>`).join('')}</select></label>`).join('')}</div></section>
     <section class="panel"><h2>備份</h2><p class="hint">匯入備份會和現有紀錄合併，不會覆蓋。</p>
       <div class="btns"><button class="btn btn-ghost" data-act="export">下載備份</button><label class="btn btn-ghost" style="cursor:pointer">匯入備份<input type="file" id="importfile" accept=".json,application/json" class="sr"></label></div></section>
@@ -3936,8 +3938,8 @@ function showNextCelebration() {
       <div class="stage"><div class="shock"></div><div class="shock s2"></div>
         <div class="boss-xl" aria-hidden="true"><span class="bx">${c.b.icon}</span><span class="crown">🗡️</span></div></div>
       <h2 id="ul-name" class="reveal d1">打倒了「${esc(c.b.name)}」</h2>
-      <p class="reveal d1">第 ${c.n} 季的季節 Boss 倒下了。下一季會換一隻、弱點也不一樣。</p>
-      <span class="tier reveal d2">季節 Boss</span>
+      <p class="reveal d1">第 ${c.n} 季的挑戰完成了，Boss 倒下了。下一季會換一隻、弱點也不一樣。</p>
+      <span class="tier reveal d2">本季挑戰</span>
       <div class="bonus reveal d2"><i class="coin"></i>+<span class="num" id="cel-coins">0</span><span class="sub">　+${SBOSS.reward.xp} XP</span></div>
       <div class="btns reveal d3"><button class="btn btn-brass" id="ul-ok">${next}</button></div></div>`;
     c.coins = SBOSS.reward.coins;
@@ -5490,6 +5492,8 @@ function mergeCloudRows(rows, full, sy) {
     if (row.deleted) { if (local && known === 'D') continue;   // 刪掉之後又按了「復原」：保留，下面會推上去
       evMap.delete(row.id); del.add(row.id); sy.known[row.id] = 'D'; continue; }
     const rh = h32(row.data);
+    // 手機原生端上傳得很慢、比刪除還晚到，會把刪掉的紀錄蓋回來：不算復原（按復原的有 undoAt），下面再推一次墓碑
+    if (del.has(row.id) && known === 'D' && NATIVE_SRC.has(row.data?.source) && !row.data.undoAt) { sy.known[row.id] = rh; continue; }
     if (del.has(row.id)) { if (known !== 'D') { sy.known[row.id] = rh; continue; } del.delete(row.id); }   // 還沒推的刪除：稍後推墓碑；推過墓碑又出現 = 別台按了復原
     const data = validEvent(row.data);
     if (!data || data.id !== row.id) { sy.known[row.id] = rh; continue; }   // 格式不對（或這版還不認識）的資料不載入
