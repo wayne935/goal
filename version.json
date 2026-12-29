@@ -1,6 +1,6 @@
 {
   "build": 46,
-  "minNative": 7,
+  "minNative": 6,
   "files": [
     "index.html",
     "manifest.json",
