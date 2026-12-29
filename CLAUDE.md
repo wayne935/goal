@@ -52,6 +52,7 @@
 
 - **好幾天沒來（build 45）**：`welcomeNote()` 在 `AWAY.min` 天沒紀錄時出現（登入的人要等 `levelReady`），出現時不要再放別的催促提示；語氣不提「斷了」「漏了幾天」。`nudgesToMe(tk, S)` 算上次有紀錄之後收到的全部。通知權限沒開由 `notifyNote()` 提醒。原生端有 `guard.status.inbox` 才會背景檢查隊伍消息，網頁用 `inboxSeen()` 告訴它看到哪裡；新增會通知的東西時兩邊都要改。
 
+- **不寫 LeetCode 的人（build 46）**：`codeTab()` = 這個帳號有沒有在寫題，只能影響畫面，`compute()` 不能看它；新增跟解題有關的畫面都要用它包起來，也不要在共用的文字裡寫死解題、論文、貝斯、西洋棋。新的人用 `START_HABITS` / `START_REWARDS`（id 要跟 `DEFAULT_*` 一樣，或加進 `mergeCloudMeta()` 的 `own`），`DEFAULT_HABITS` 只留給舊帳號辨認，不要改內容（`freshen()` 靠它比對）。給一般人的任務（`PLAIN_Q`）只在不寫題的日子、`PLAIN.day` 之後才加入；`h.since` 是登入舊帳號時帶過去的習慣，以前的任務不能算它。徽章牆用 `badgeList()`，發徽章照舊看全部 `ACH`。
 - **搜尋（build 32）**：`srOpen()` 借用 `wwShell()`（class 加 `srv`），`srEntries()` 每次從 `state.events` 現找；關鍵字和解密後的日記不能存進 localStorage 或傳出去，標示找到的字一律用 `srMark()`（裡面有 `esc()`）。新增有文字的事件類型時，確認 `eventTitle()`、`note` 或 `review` 找得到。
 
 - **我們的時間軸（build 29）**：`viewCoupleLife()`、`coupleIndex()`、`coupleCard()` 只能讀 `party` 物件（雲端上兩個人都讀得到的），**不能讀 `state.events`**，私人日記、記帳、沒分享的影劇才不會混進來。每日一問和一起看的片要兩個人都有才放進去（RLS 之外再擋一次）。以前的資料只在 `cpDeep()` 時拉（`party.raw.deep`），只放記憶體。測試 `node sync/test/couple-life-test.mjs`。
@@ -84,6 +85,7 @@
 - 測情侶隊的時間軸和隱私：`node sync/test/couple-life-test.mjs`（兩個帳號、假的 Supabase）。
 - 測改習慣分數、刪習慣：`node sync/test/habit-score-test.mjs`。
 - 測情侶的每週回顧：`node sync/test/couple-week-test.mjs`。
+- 測一般人看到的內容、寫題的人不變（會跟 build 45 逐頁比）：`node sync/test/plain-test.mjs [舊版 index.html]`。
 - 測簡單模式：`node sync/test/simple-test.mjs`。
 - 測 10 秒日記：`node sync/test/quick-diary-test.mjs`。
 - 測日記照片：`node sync/test/photo-test.mjs`（兩個帳號、假的 Storage，約 1 分鐘）；權限 `bash sync/test/run-party-v7-test.sh`。

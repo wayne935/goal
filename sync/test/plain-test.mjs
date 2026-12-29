@@ -1,0 +1,68 @@
+// 不寫 LeetCode 的人（build 46）：新的人、家人的舊帳號看不到解題；寫題的人的分數和畫面不變。用法：node sync/test/plain-test.mjs [舊版 index.html]   需要 playwright，用假的 Supabase。
+import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { execSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const root = fileURLToPath(new URL('../../', import.meta.url)), NEW = readFileSync(root + 'index.html', 'utf8'), OLD = process.argv[2] ? readFileSync(process.argv[2], 'utf8') : execSync('git show ba56d87:index.html', { cwd: root, maxBuffer: 1e8 }).toString(), shots = process.env.SHOTS;
+const UID = '11111111-1111-4111-8111-111111111111', CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+let pass = 0, fail = 0; const ok = (n, c, i = '') => { c ? pass++ : fail++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n}${c ? '' : '  ' + JSON.stringify(i).slice(0, 700)}`); };
+const browser = await chromium.launch(), errs = [], NOW = '2027-01-13T12:00:00+08:00';   // 週三
+class Cloud { events = new Map(); meta = null; clock = Date.parse('2027-01-01');
+  put(e) { this.events.set(e.id, { id: e.id, data: e, deleted: false, updated_at: new Date(++this.clock).toISOString() }); }
+  handle(r) { const q = r.request(), u = new URL(q.url()), t = u.pathname.split('/').pop(), j = (b, status = 200) => r.fulfill({ status, headers: CORS, contentType: 'application/json', body: JSON.stringify(b) });
+    if (q.method() === 'OPTIONS') return r.fulfill({ status: 200, headers: CORS });
+    if (t === 'token') return j({ access_token: 'x.' + Buffer.from(JSON.stringify({ sub: UID })).toString('base64') + '.x', refresh_token: 'r', expires_in: 36000, user: { id: UID, email: 'test@example.com' } });
+    if (t === 'goal_events' && q.method() === 'GET') { const g = (u.searchParams.get('id') || '').replace('gt.', ''), s = (u.searchParams.get('updated_at') || '').replace('gt.', ''); return j([...this.events.values()].filter(x => (!g || x.id > g) && (!s || x.updated_at > s)).sort((a, b) => a.id < b.id ? -1 : 1)); }
+    if (t === 'goal_events') { for (const x of q.postDataJSON()) this.events.set(x.id, { ...x, updated_at: new Date(++this.clock).toISOString() }); return j(null); }
+    if (t === 'goal_meta' && q.method() === 'GET') return j(this.meta ? [{ data: this.meta, updated_at: NOW }] : []);
+    if (t === 'goal_meta') { this.meta = q.postDataJSON().data; return j(null); }
+    return j({ code: 'PGRST205', message: 'no table' }, 404); } }
+async function device({ cloud = new Cloud(), login = false, state = null, html = NEW, wide = false } = {}) {
+  const ctx = await browser.newContext({ viewport: wide ? { width: 1280, height: 900 } : { width: 390, height: 844 }, serviceWorkers: 'block', reducedMotion: 'reduce', timezoneId: 'Asia/Taipei', locale: 'zh-TW' });
+  await ctx.clock.install({ time: new Date(NOW) }); await ctx.route('**/*', r => { const h = new URL(r.request().url()).host; return h === 'goal.test' ? r.fulfill({ contentType: 'text/html', body: ctx.html }) : h.endsWith('supabase.co') ? cloud.handle(r) : r.abort(); }); ctx.html = html;
+  await ctx.addInitScript(([s, st]) => { if (localStorage.getItem('t')) return; localStorage.setItem('t', 1); if (s) localStorage.setItem('goal.sb', JSON.stringify(s)); if (st) localStorage.setItem('goal.v1', JSON.stringify(st)); },
+    [login ? { access_token: 'x', refresh_token: 'r', expires_at: 4e9, email: 'test@example.com', uid: UID } : null, state]);
+  const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); p.ctx = ctx;
+  p.open = async () => { await p.goto('https://goal.test/'); for (let i = 0; i < 40; i++) { await ctx.clock.runFor(500); if (await p.evaluate(() => !!window.__goal && !booting && levelReady && !cloud.busy)) break; await new Promise(r => setTimeout(r, 25)); } await p.evaluate(() => { celebrations.length = 0; $('#overlay').hidden = true; render(); }); };
+  p.sync = async () => { await p.evaluate(() => { window.__d = 0; syncNow(true).then(() => window.__d = 1); }); for (let i = 0; i < 80 && !await p.evaluate(() => window.__d); i++) { await ctx.clock.runFor(100); await new Promise(r => setTimeout(r, 20)); } };
+  p.text = t => p.evaluate(t => { goTab(t); document.querySelectorAll('details').forEach(d => d.open = true); return document.body.innerText + [...document.querySelectorAll('option,[placeholder]')].map(x => x.placeholder || x.textContent).join('\n'); }, t);
+  p.nums = () => p.evaluate(() => { const S = compute(); return JSON.stringify([S.xp, S.balance, S.streak, S.questDays, S.weeksDone, Object.entries(S.days).map(([k, d]) => [k, d.xp, d.coins, !!d.questDone]), Object.keys(S.chests), Object.keys(state.unlocked).sort()]); });
+  await p.open(); return p; }
+const at = (n, h = 12) => new Date(Date.parse(NOW) - n * 864e5 + (h - 12) * 3600e3).toISOString();
+const habit = (id, n, h) => ({ id, type: 'habit', habit: h, ts: at(n), source: 'manual' }), lc = (id, n) => ({ id, type: 'leetcode', ts: at(n), problem: { id: 1, slug: 'two-sum-' + id, title: 'Two Sum', difficulty: 'easy', tags: [] }, verdict: 'accepted', source: 'manual', reviewer: 'manual' });
+const D13 = await (async () => { const p = await device(); const r = await p.evaluate(() => ({ habits: structuredClone(DEFAULT_HABITS), rewards: structuredClone(DEFAULT_REWARDS) })); await p.ctx.close(); return r; })();
+const NICHE = /LeetCode|解題|題單|論文|西洋棋|貝斯|引用鏈|判題|刷題|實驗|Two Sum/, TABS = ['today', 'life', 'journal', 'watch', 'spend', 'boss', 'badges', 'shop', 'history', 'settings'];
+const family = () => { const l = []; for (let i = 0; i < 25; i++) { l.push(habit('w' + i, i, 'water'), habit('x' + i, i, 'exercise'), habit('t' + i, i, 'tidy')); } return l; };
+
+{ console.log('— 新的人，每一頁都沒有解題、論文、西洋棋'); const p = await device(); if (shots) await p.screenshot({ path: `${shots}/new.png`, fullPage: true });
+  const bad = {}; for (const t of TABS) { const m = (await p.text(t)).split('\n').filter(x => NICHE.test(x) && x.trim() !== '我有在寫 LeetCode'); if (m.length) bad[t] = m; } ok('引導還沒做', !Object.keys(bad).length, bad);
+  await p.evaluate(() => { goTab('today'); introSel.add('read'); introSel.add('family'); render(); }); await p.click('#introform [type=submit]'); await p.evaluate(() => { logHabit('water'); celebrations.length = 0; $('#overlay').hidden = true; });
+  const b2 = {}; for (const t of TABS) { const m = (await p.text(t)).split('\n').filter(x => NICHE.test(x) && x.trim() !== '我有在寫 LeetCode'); if (m.length) b2[t] = m; } ok('引導做完、記了第一筆', !Object.keys(b2).length, b2);
+  ok('任務有三件，每一件都做得到', await p.evaluate(() => { for (let i = 0; i < 90; i++) { const l = questsFor(addDays(todayKey(), i)); if (l.length !== 3 || l.some(q => q.need && !hasHabit(q.need))) return false; } return true; }));
+  ok('每週目標有天數和自己的習慣', await p.evaluate(() => { const g = weekGoals(weekStart(todayKey())); return g.length === 3 && g.every(x => !x.need || hasHabit(x.need)); }));
+  ok('自己的習慣有徽章，沒挑的沒有', await p.evaluate(() => { const l = badgeList(compute()).map(a => a.id); return l.includes('n_read10') && !l.includes('n_cook10') && !l.some(x => /^(lc_|r_|hb_)/.test(x)); }));
+  await p.evaluate(() => goTab('settings')); await p.locator('#codeq').dispatchEvent('click'); ok('打開「我有在寫 LeetCode」：題單和記錄解題馬上回來', await p.evaluate(() => { goTab('problems'); const a = tab === 'problems'; goTab('today'); return a && !!$('#lcform'); }));
+  await p.evaluate(() => goTab('settings')); await p.locator('#codeq').dispatchEvent('click'); ok('關掉又收起來', await p.evaluate(() => !codeTab() && !$('[data-tab=problems]'))); await p.ctx.close(); }
+{ console.log('— 以前打開過、什麼都沒做的裝置'); const p = await device({ html: OLD }); await p.evaluate(() => save()); ok('舊版真的是 13 個', await p.evaluate(() => state.habits.length) === 13); p.ctx.html = NEW; await p.open(); ok('更新後換成新的六個，引導還在', await p.evaluate(() => state.habits.length === 6 && introStep() === 1 && !codeTab()));
+  const u = await device({ state: { events: [], ...D13, habits: D13.habits.slice(1), seedVersion: 3 } }); ok('改過習慣的不碰', await u.evaluate(() => state.habits.length) === 12); await p.ctx.close(); await u.ctx.close();
+  const c = new Cloud(); c.meta = { ...D13, settings: { dayStartHour: 4 }, metaAt: at(3) }; const n = await device({ cloud: c, login: true }); ok('雲端上還沒用過的帳號也一樣', await n.evaluate(() => state.habits.length === 6 && introStep() === 1) && c.meta.habits.length === 6, c.meta.habits.map(h => h.id)); await n.ctx.close(); }
+{ console.log('— 家人的舊帳號（13 個習慣、沒有解過題）'); const c = new Cloud(); family().forEach(e => c.put(e)); c.meta = { ...D13, settings: { dayStartHour: 4 }, metaAt: at(3), seen: { intro: 2 } };
+  const o = await device({ cloud: c, login: true, html: OLD }), a0 = await o.nums(); await o.ctx.close(); const p = await device({ cloud: c, login: true }), a = await p.nums(); ok('更新前後分數、任務、代幣都一樣', a === a0, [a.slice(0, 200), a0.slice(0, 200)]);
+  ok('題單、記錄解題收起來，有一行說明', await p.evaluate(() => !codeTab() && !$('#lcform') && !!$('[data-act=plaintidy]')) && !/解 1 題|解 5 題/.test(await p.innerText('.quests'))); if (shots) await p.screenshot({ path: `${shots}/family.png` });
+  await p.click('[data-act=plaintidy]'); ok('收掉沒用過的 7 個，用過的都在', await p.evaluate(() => state.habits.map(h => h.id).join()) === 'exercise,water,sleep,walk,tidy,bedtime'); ok('分數沒變', await p.nums() === a);
+  await p.click('.toast button'); ok('可以復原', await p.evaluate(() => state.habits.length === 13) && await p.nums() === a); await p.evaluate(() => plainTidy()); await p.sync();
+  const q = await device({ cloud: c, login: true }); ok('另一台跟著換，不再提醒', await q.evaluate(() => state.habits.length === 6 && !codeTab() && !plainNote()) && await q.nums() === a); const bad = {}; for (const t of TABS) { const m = (await q.text(t)).split('\n').filter(x => NICHE.test(x) && x.trim() !== '我有在寫 LeetCode'); if (m.length) bad[t] = m; } ok('每一頁都沒有解題了', !Object.keys(bad).length, bad);
+  await p.ctx.close(); await q.ctx.close();
+  c.meta = { ...D13, settings: { dayStartHour: 4 }, metaAt: at(3), seen: { intro: 2 } }; c.meta.problems = { 'two-sum': { slug: 'two-sum', title: 'Two Sum', difficulty: 'easy', tags: [], updatedAt: at(3) } }; const s = await device({ cloud: c, login: true }); ok('有題單、還沒解過題的帳號在新裝置登入：解題還在', await s.evaluate(() => codeOn(todayKey()) && !plainNote())); await s.ctx.close(); }
+{ console.log('— 用過其中幾個的人'); const p = await device({ state: { events: [...family(), habit('p1', 5, 'paper')], ...D13, seedVersion: 3, seen: { intro: 2 }, settings: { hideLinkTip: true } } }); await p.evaluate(() => plainTidy()); ok('讀過論文就留著', await p.evaluate(() => hasHabit('paper') && !hasHabit('chess') && CATS.research.name === '研究')); await p.ctx.close();
+  const z = await device({ state: { events: family(), ...D13, seedVersion: 3, seen: { intro: 2 }, settings: { codeDays: [{ d: '2027-01-02', on: true }] } } }); ok('自己打開過解題的人不動', await z.evaluate(() => codeTab() && !seenN('code'))); await z.ctx.close();
+  const y = await device({ state: { events: family(), ...D13, seedVersion: 3, problems: { 'two-sum': { slug: 'two-sum', title: 'Two Sum', difficulty: 'easy', tags: [], updatedAt: at(3) } } } }); ok('有題單的人不動', await y.evaluate(() => codeTab() && codeOn(todayKey()) && !seenN('code'))); await y.ctx.close(); }
+{ console.log('— 有在寫 LeetCode 的人：跟上一版逐頁比'); const ev = [...family()]; for (let i = 0; i < 20; i++) ev.push(lc('l' + i, i), habit('p' + i, i, 'paper'), habit('b' + i, i, 'bass')); const c = new Cloud(); ev.forEach(e => c.put(e)); const meta = { ...D13, settings: { dayStartHour: 4 }, metaAt: at(3), seen: { intro: 2 } };
+  for (const wide of [false, true]) { c.meta = structuredClone(meta); const o = await device({ cloud: c, login: true, html: OLD, wide }), n0 = await o.nums(), t0 = {}; for (const t of [...TABS, 'problems']) t0[t] = await o.text(t); await o.ctx.close(); c.meta = structuredClone(meta); const p = await device({ cloud: c, login: true, wide }), n1 = await p.nums(); ok(`${wide ? '電腦' : '手機'}：分數、任務、徽章一樣`, n0 === n1, [n0.slice(0, 200), n1.slice(0, 200)]);
+    const diff = []; for (const t of [...TABS, 'problems']) { const x = t0[t].split('\n'), y = (await p.text(t)).split('\n'); y.forEach(l => { if (!x.includes(l)) diff.push(`${t}+ ${l}`); }); x.forEach(l => { if (!y.includes(l)) diff.push(`${t}- ${l}`); }); } console.log(diff.map(d => '     ' + d.slice(0, 160)).join('\n'));
+    ok('畫面只有改過的說明文字不同', diff.every(d => /build|版本|\d{1,2}|白名單|鎖機時只能用|紀錄方式|還可以開一個寶箱|累計 7 天|連續 5 天/.test(d)), diff); ok('沒有提示、沒有動到設定', await p.evaluate(() => !plainNote() && !seenN('code') && !(state.settings.codeDays || []).length)); await p.ctx.close(); }
+  c.meta = structuredClone(meta); const base = await device({ cloud: c, login: true }), b = await base.nums(); await base.ctx.close(); c.meta = structuredClone(meta); const w = await device({ cloud: c }); await w.evaluate(() => { introSel = new Set(['read', 'family', 'water', 'study']); introSave(); goTab('settings'); });
+  await w.fill('input[type=email]', 'test@example.com'); await w.fill('input[type=password]', 'password'); await w.keyboard.press('Enter'); for (let i = 0; i < 80 && !await w.evaluate(() => cloud.session && !cloud.busy && levelReady && state.sync?.fullAt); i++) { await w.ctx.clock.runFor(100); await new Promise(r => setTimeout(r, 20)); }
+  ok('在沒登入的頁面先挑了習慣才登入：分數、任務都不變，解題還在', await w.nums() === b && await w.evaluate(() => codeTab() && codeOn(todayKey()) && hasHabit('chess') && hasHabit('read')), [(await w.nums()).slice(0, 200), b.slice(0, 200)]); await w.ctx.close(); }
+ok('沒有 JS 錯誤', !errs.length, errs); console.log(`${pass} 項通過，${fail} 項失敗`); await browser.close(); process.exit(fail ? 1 : 0);
