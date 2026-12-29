@@ -87,6 +87,12 @@
 
 - 剩下的風險（可接受，第一輪）：同隊的人看得到你設定的顯示名稱與每日摘要；你分享 XP 時，隊友看得到每天的 XP。隊友可以在自己的裝置上竄改自己的摘要（例如假裝每天都有紀錄）來多打共同 Boss，這只影響隊伍內的遊戲公平，不影響任何人的資料。
 
+### 情侶一起記帳（build 41，`sync/party-v6.sql`）
+- 只有打開「兩個人的花費」的那幾筆會複製到 `goal_shared_expenses`：日期、總金額、分類、備註、誰付的、怎麼分。私人的記帳不會上傳到這張表。
+- 這些是明文，管理 Supabase 專案的人看得到（跟自己的記帳一樣）。
+- 讀得到的只有那一筆的兩個人；只有記的人能改、能刪；退出隊伍時自己記的會刪掉。
+- 已在本機 PostgreSQL 16 實測（`sync/test/run-party-v6-test.sh`，55 項）。
+
 ### 影劇心得與一起看的片（build 24，`sync/tmdb-function.ts`、`sync/party-v5.sql`）
 - **TMDB 金鑰不在公開的網頁或 repo 裡**：放在 Supabase Edge Function 的 secret `TMDB_KEY`。函式只接受登入的人（用請求帶的 token 問 Supabase `/auth/v1/user`，認得才放行；所以 Verify JWT 可以關掉，新舊金鑰都適用），只轉發白名單裡的路徑（搜尋、電影、影集、某一季）和 4 個參數，固定 `include_adult=false`；TMDB 回錯誤時回 502。已用 Node 模擬 Deno 測 16 項（`sync/test/tmdb-function-test.mjs`）：沒登入、假 token、亂填路徑（`/account`、`../`、帶查詢字串）、POST、沒存金鑰、兩種金鑰格式。
 - 剩下的風險（可接受）：任何有 Goal 帳號的人（就是你們兩個）都能用這個函式查 TMDB，沒有頻率限制（TMDB 本身有限流）；函式的 CORS 是 `*`，但沒有登入 token 一樣不能用。
