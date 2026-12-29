@@ -30,7 +30,10 @@ body{margin:0;min-height:100vh;background:var(--felt);color:var(--chalk);font-fa
 body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.32;mix-blend-mode:overlay;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(ellipse 120% 80% at 50% 0%,transparent 45%,rgba(0,0,0,.38))}
-.wrap{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:0 20px}
+/* 手機的狀態列、挖孔、手勢列會蓋在網頁上面：貼到螢幕邊緣的東西一律用這幾個變數讓開（--gx 是左右邊距，橫放時避開挖孔） */
+:root{--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sx:max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));--gx:max(20px,var(--sx))}
+@media (max-width:720px){:root{--gx:max(16px,var(--sx))}}
+.wrap{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:0 var(--gx)}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2.5px solid var(--brass-hi);outline-offset:2px;border-radius:8px}
@@ -54,7 +57,7 @@ button{cursor:pointer}
 @media (prefers-reduced-motion:reduce){#splash svg{animation:none}#splash .arc{animation:ovin .3s ease-out .25s forwards}#splash.out .sp{transform:none}}
 
 /* ---------- header ---------- */
-.top{display:flex;align-items:center;gap:22px;padding-top:24px;padding-bottom:14px}
+.top{display:flex;align-items:center;gap:22px;padding-top:calc(24px + var(--st));padding-bottom:14px}
 .level{--s:84px;flex:none;width:var(--s);height:var(--s);border-radius:50%;display:grid;place-items:center;position:relative;
   background:radial-gradient(circle at 34% 28%,var(--brass-hi),var(--brass) 48%,var(--brass-lo));
   box-shadow:0 4px 0 #0f2420,0 10px 22px rgba(0,0,0,.4)}
@@ -99,7 +102,7 @@ button.counter{background:none;border:0;padding:0;margin:0;color:inherit;font:in
 .dot.warn{background:var(--life)}
 
 /* ---------- panels ---------- */
-main{padding-bottom:60px}
+main{padding-bottom:calc(60px + var(--sb))}
 .panel{background:rgba(8,26,20,.26);border-radius:18px;padding:24px 24px 22px;position:relative;margin-bottom:22px}
 .panel::before{content:"";position:absolute;inset:7px;border:1.5px dashed var(--chalk-faint);border-radius:12px;pointer-events:none}
 .panel>*{position:relative}
@@ -317,7 +320,7 @@ details.bcat[open] .shelf{display:none}
 .rhead h2{margin:0}
 .rstats{grid-template-columns:repeat(3,1fr);margin-top:0}
 .recap .wbar{display:flex;height:12px;border-radius:9px;overflow:hidden;margin-top:14px;background:rgba(0,0,0,.24)}
-.imgview{position:fixed;inset:0;z-index:40;background:rgba(5,15,12,.82);display:grid;place-items:center;padding:16px}
+.imgview{position:fixed;inset:0;z-index:40;background:rgba(5,15,12,.82);display:grid;place-items:center;overflow-y:auto;padding:calc(16px + var(--st)) max(16px,var(--sx)) calc(16px + var(--sb))}
 .imgview .iv{max-width:min(440px,100%);text-align:center}
 .imgview img{width:100%;border-radius:14px;box-shadow:0 18px 40px rgba(0,0,0,.6)}
 .imgview p{color:var(--chalk-dim);font-size:14px;margin:10px 0}
@@ -616,10 +619,12 @@ details.bcat[open] .shelf{display:none}
 .jtoday .jm{font-size:34px;line-height:1}
 .jtoday small{display:block;color:var(--chalk-dim);font-size:14px}
 body.jw-open{overflow:hidden}
-.jwv{position:fixed;inset:0;z-index:45;background:rgba(5,15,12,.86);display:flex;justify-content:center;align-items:flex-start;overflow-y:auto;padding:28px 16px}
+.jwv{position:fixed;inset:0;z-index:45;background:rgba(5,15,12,.86);display:flex;justify-content:center;align-items:flex-start;overflow-y:auto;padding:calc(28px + var(--st)) max(16px,var(--sx)) calc(28px + var(--sb))}
 .jw{width:min(720px,100%);background:var(--felt-deep);border-radius:18px;padding:16px;display:grid;gap:12px;box-shadow:0 18px 40px rgba(0,0,0,.5)}
 .jwh{display:flex;align-items:center;gap:10px;justify-content:space-between}
 .jwh .in{width:auto;padding:7px 10px}
+.jwh .btn{white-space:nowrap;flex:none}
+@media (max-width:400px){.jwh{gap:6px}.jwh .btn{padding-left:11px;padding-right:11px}.jwh .in{padding:7px 6px;font-size:14.5px}}
 .jmoods{justify-self:start}
 .jmoods span{font-size:24px;line-height:1.2;padding:5px 11px}
 .jmoods input:checked+span{background:var(--dc)}
@@ -664,8 +669,10 @@ textarea.in.jwb{font-family:var(--ff-zh);font-size:17px;line-height:1.75;min-hei
 .jforgot summary{cursor:pointer;color:var(--brass-hi);font-size:15px}
 .jcode{font-family:ui-monospace,Consolas,monospace;font-size:26px;letter-spacing:.08em;background:rgba(0,0,0,.3);border-radius:12px;padding:14px;text-align:center;user-select:all;margin:10px 0 14px;overflow-wrap:anywhere}
 @media (max-width:720px){
-  .jwv{padding:0}
-  .jw{border-radius:0;min-height:100%;align-content:start}
+  .jwv{padding:0;scroll-padding-top:calc(92px + var(--st))}
+  .jw{border-radius:0;min-height:100%;align-content:start;padding:0 var(--gx) calc(16px + var(--sb))}
+  /* 取消 / 存檔那一排固定在上方，讓開狀態列；往下捲也按得到 */
+  .jwh{position:sticky;top:0;z-index:5;margin:0 calc(var(--gx) * -1);padding:calc(10px + var(--st)) var(--gx) 10px;background:var(--felt-deep);box-shadow:0 8px 14px -10px rgba(0,0,0,.6)}
   .stats.jstats{grid-template-columns:repeat(2,1fr)}
 }
 
@@ -684,7 +691,7 @@ textarea.in.jwb{font-family:var(--ff-zh);font-size:17px;line-height:1.75;min-hei
 .phadd:focus-within{outline:3px solid var(--brass-hi);outline-offset:2px}
 .imgview.phv{z-index:50;background:rgba(5,15,12,.94)}
 .phv .iv{max-width:min(1100px,100%)}
-.phv img{width:auto;max-width:100%;max-height:calc(100dvh - 150px);border-radius:10px}
+.phv img{width:auto;max-width:100%;max-height:calc(100dvh - 150px - var(--st) - var(--sb));border-radius:10px}
 .phv img:not([src]){visibility:hidden}
 
 /* ---------- 情侶隊（build 23） ---------- */
@@ -989,7 +996,7 @@ textarea.in.wwb{min-height:26vh}
 code.k{font-family:ui-monospace,Consolas,monospace;font-size:13.5px;background:rgba(0,0,0,.25);padding:1px 6px;border-radius:5px}
 
 /* ---------- toast ---------- */
-#toasts{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:30;display:grid;gap:10px;width:min(460px,calc(100vw - 32px))}
+#toasts{position:fixed;left:50%;bottom:calc(24px + var(--sb));transform:translateX(-50%);z-index:30;display:grid;gap:10px;width:min(460px,calc(100vw - 32px))}
 .toast{background:#13291f;border:1.5px solid rgba(214,162,67,.45);border-radius:14px;padding:12px 14px 12px 16px;box-shadow:0 12px 30px rgba(0,0,0,.45);display:flex;gap:12px;align-items:center;animation:tin .25s ease-out}
 .toast .tx{flex:1;font-size:15px;line-height:1.45}
 .toast .tx b{font-size:16px}
@@ -1004,9 +1011,8 @@ code.k{font-family:ui-monospace,Consolas,monospace;font-size:13.5px;background:r
 
 /* ---------- mobile ---------- */
 @media (max-width:720px){
-  .wrap{padding:0 16px}
   /* 手機：頁首縮成一行、固定在上方，往下捲也看得到經驗條、代幣、連續天數 */
-  .top{position:sticky;top:0;z-index:15;gap:10px;margin:0 -16px 14px;padding:calc(8px + env(safe-area-inset-top)) 16px 8px;
+  .top{position:sticky;top:0;z-index:15;gap:10px;margin:0 calc(var(--gx) * -1) 14px;padding:calc(8px + var(--st)) var(--gx) 8px;
     background:var(--felt);box-shadow:0 8px 14px -10px rgba(0,0,0,.6)}
   .level{--s:46px;box-shadow:0 2px 0 #0f2420,0 5px 10px rgba(0,0,0,.35)}
   .level::before{inset:4px}
@@ -1014,7 +1020,7 @@ code.k{font-family:ui-monospace,Consolas,monospace;font-size:13.5px;background:r
   .level small{display:none}
   .xp-line span{font-size:12.5px;white-space:nowrap}
   .groove{height:9px;margin-top:3px}
-  .panel{scroll-margin-top:76px}
+  .panel{scroll-margin-top:calc(76px + var(--st))}
   .habits{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .habit{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:7px;align-content:start;min-height:72px;padding:9px 10px 8px}
   .habit .hn{margin-top:0;align-self:center}
@@ -1028,16 +1034,16 @@ code.k{font-family:ui-monospace,Consolas,monospace;font-size:13.5px;background:r
   .counter small{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
   .coin{width:20px;height:20px}.coin::after{inset:4px}
   .flame{font-size:19px}
-  .tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;margin:0;border:0;background:var(--felt-deep);justify-content:space-around;padding:6px 4px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -6px 20px rgba(0,0,0,.35)}
+  .tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;margin:0;border:0;background:var(--felt-deep);justify-content:space-around;padding:6px 4px calc(6px + var(--sb));box-shadow:0 -6px 20px rgba(0,0,0,.35)}
   .tab{flex-direction:column;gap:0;font-size:12.5px;padding:4px 3px;min-width:0}
   .tab .ti{font-size:21px}
   .tab.tab-sub{display:none}
   .tab-me,.subtabs{display:flex}
   .tab-me .dot{position:absolute;top:5px;right:0;margin:0}   /* 同步完才出現的燈號，不能把分頁列撐高 */
   .tab[aria-current="page"]::after{bottom:-6px;left:30%;right:30%}
-  main{padding-bottom:110px}
+  main{padding-bottom:calc(110px + var(--sb))}
   .panel{padding:20px 18px 18px}
-  #toasts{bottom:92px}
+  #toasts{bottom:calc(92px + var(--sb))}
   .log li{grid-template-columns:40px 26px minmax(0,1fr) auto 28px;gap:6px}
   .stats{grid-template-columns:repeat(3,1fr)}
   .board{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 8px}
@@ -1055,9 +1061,10 @@ code.k{font-family:ui-monospace,Consolas,monospace;font-size:13.5px;background:r
 }
 @media (max-width:720px){.quests:has(.stamp)>.hint{padding-right:120px}#cform .row>.grow{flex-basis:100%}#cform .row>.field:not(.grow){flex:1}}
 /* ---------- celebrations: overlay ---------- */
-#overlay{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:24px;overflow:hidden;
+#overlay{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:calc(24px + var(--st)) max(24px,var(--sx)) calc(24px + var(--sb));overflow:hidden;
   background:radial-gradient(ellipse 80% 70% at 50% 45%,rgba(20,48,40,.86),rgba(4,14,11,.94));-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
 #overlay[hidden]{display:none}
+@media (max-height:560px){#unlock{zoom:.62}}   /* 手機橫放：動畫縮小，「收下」才不會掉到畫面外 */
 #overlay.in{animation:ovin .35s ease-out both}
 @keyframes ovin{from{opacity:0}to{opacity:1}}
 .cel{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;max-width:440px;z-index:1}
@@ -1205,7 +1212,7 @@ if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw
    ========================================================= */
 /* 版本號：每次修改這個檔案都要 +1，並同步更新 version.json 的 build。
    Android App 會比對這個數字，有新版就自動下載。 */
-const APP_BUILD = 43;
+const APP_BUILD = 44;
 const LS_KEY = 'goal.v1';
 const TAB_KEY = 'goal.tab';
 /* 手機底部只放 5 個分頁：日記、影劇、徽章牆、紀錄、設定收進「我的」，頁面上方有子分頁 */
@@ -3934,7 +3941,7 @@ function showNextCelebration() {
   const rest = celebrations.length - 1;
   const next = rest ? `繼續（還有 ${rest} 個）` : '收下';
   if (c.type === 'health') {
-    const show = c.items.slice(0, 5), more = c.items.length - show.length;
+    const show = c.items.slice(0, innerHeight < 560 ? 1 : innerHeight < 780 ? 2 : innerHeight < 900 ? 3 : 5), more = c.items.length - show.length;
     box.innerHTML = `<div class="cel cel-health"><div class="rays"></div>
       <div class="stage"><div class="shock"></div><div class="shock s2"></div><div class="hc-orb" aria-hidden="true"><span>💚</span></div></div>
       <h2 id="ul-name" class="reveal d1">自動記錄了 ${c.items.length} 筆</h2>
@@ -4077,7 +4084,7 @@ function playBadge(a, box) {
 function playLevel(c, box) {
   const medal = $('.medal-xl', box), col = $('.odo .col', box), src = $('#hdr .level');
   const steps = col.children.length - 1;
-  const rowH = col.firstElementChild.getBoundingClientRect().height;
+  const rowH = col.firstElementChild.offsetHeight;
   if (!reducedMotion() && src) {
     const a = src.getBoundingClientRect(), b = medal.getBoundingClientRect();
     const dx = (a.left + a.width / 2) - (b.left + b.width / 2), dy = (a.top + a.height / 2) - (b.top + b.height / 2), s = a.width / b.width;
