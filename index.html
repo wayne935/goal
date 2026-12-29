@@ -1179,7 +1179,7 @@ if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw
    ========================================================= */
 /* 版本號：每次修改這個檔案都要 +1，並同步更新 version.json 的 build。
    Android App 會比對這個數字，有新版就自動下載。 */
-const APP_BUILD = 39;
+const APP_BUILD = 40;
 const LS_KEY = 'goal.v1';
 const TAB_KEY = 'goal.tab';
 /* 手機底部只放 5 個分頁：日記、影劇、徽章牆、紀錄、設定收進「我的」，頁面上方有子分頁 */
@@ -1454,8 +1454,24 @@ function setSimple(on) {
   toast(on ? `<b>換成簡單模式</b><br><span class="dim">分數照算${act ? `；${act} 份進行中的契約會留在「今天」頁到結束` : ''}${box ? `；${box} 個還沒開的寶箱一樣可以開` : ''}。</span>` : '全部都顯示了，分數一直都有在算。');
 }
 const hadHabit = (id, day) => hasHabit(id) || day < (state.settings.goneHabits?.[id]?.d || ''), hadHabitWeek = (id, wk) => hasHabit(id) || wk < (state.settings.goneHabits?.[id]?.w || '');
+/* 習慣以前的樣子（build 40）：settings.habitWas = { id: [{ t, xp, coins, dailyMax, cat, name, icon }] }，照時間排，每一筆管到 t 為止。
+   改分數、上限、分類或刪掉習慣之前先記下來，那之前的打卡照當時的分數算；之後的照現在的，刪掉了就不計分。
+   沒有記到的（build 40 以前改過、刪過的）照舊。 */
+const WAS_MAX = 60, wasOf = id => { const w = state.settings.habitWas; return w && Object.hasOwn(w, id) ? w[id] : null; };
+const habitAny = id => state.habits.find(h => h.id === id) || wasOf(id)?.at(-1);   // 只給名稱、圖示用：刪掉的也找得到
+function keepHabitWas(h, gone) {
+  const w = wasOf(h.id) || [], last = w.at(-1), used = last && state.events.some(e => e.habit === h.id && tms(e.ts) >= tms(last.t) - 1000);   // 打卡的時間只記到秒
+  if (!gone && last && !used && Date.now() - tms(last.t) < 3600e3) return;   // 剛改完馬上又改（例如打錯數字）：中間那個值沒有用到，不用記
+  const x = { t: new Date().toISOString(), xp: h.xp, coins: h.coins, dailyMax: h.dailyMax, cat: h.cat, name: h.name, icon: h.icon };
+  state.settings.habitWas = { ...state.settings.habitWas, [h.id]: [...w, x].slice(-WAS_MAX) };
+}
+function validHabitWas(o) {
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+  return Object.fromEntries(Object.entries(o).slice(0, 300).filter(([id, l]) => id && safeKey(id) === id && Array.isArray(l)).map(([id, l]) => [id, l.filter(x => x && typeof x === 'object' && isoOk(x.t)).map(x => ({ t: x.t, xp: num(x.xp, 0, 1000), coins: num(x.coins, 0, 1000),
+    dailyMax: num(x.dailyMax, 1, 100, 1), cat: Object.hasOwn(CATS, x.cat) ? x.cat : 'life', name: str(x.name, 60), icon: cleanIcon(x.icon) || '•' })).sort((a, b) => tms(a.t) - tms(b.t)).slice(-WAS_MAX)]).filter(([, l]) => l.length));
+}
 function dropHabit(i) {
-  const h = state.habits[i]; if (!h) return;
+  const h = state.habits[i]; if (!h) return; keepHabitWas(h, true);
   if (DEFAULT_HABITS.some(x => x.id === h.id)) {   // 任務只會用到預設習慣。今天、這週已經完成的不動，從明天、下週起
     const S = compute(), tk = todayKey(), wk = weekStart(tk);
     state.settings.goneHabits = { ...state.settings.goneHabits, [h.id]: { d: S.days[tk]?.questDone ? addDays(tk, 1) : tk, w: S.weeks[wk]?.done ? addDays(wk, 7) : wk } };
@@ -1699,7 +1715,7 @@ function skillList(S) {
   const keys = [...Object.keys(CATS).filter(c => c !== 'hobby'), ...state.habits.filter(h => h.cat === 'hobby').map(h => 'h:' + h.id)];
   for (const k of Object.keys(S.skills)) if (!keys.includes(k)) keys.push(k);
   return keys.map(k => {
-    const h = k.startsWith('h:') ? state.habits.find(x => x.id === k.slice(2)) : null;
+    const h = k.startsWith('h:') ? habitAny(k.slice(2)) : null;
     const name = h ? h.name.replace(/\s*\d+\s*分$/, '') : k.startsWith('h:') ? '已刪除的習慣' : CATS[k]?.name || SKILL_EXTRA[k]?.name || k;
     const xp = S.skills[k] || 0, lv = skillLevel(xp);
     return { key: k, name, icon: h ? h.icon : SKILL_EXTRA[k]?.icon || '', color: CATS[h ? 'hobby' : k]?.color || SKILL_EXTRA[k]?.color || 'var(--hobby)', xp, ...lv, title: skillTitle(k, lv.level) };
@@ -1745,7 +1761,7 @@ function planFreezes(keys, buyDays, tk) {
   return { frozen, used: frozen.size, held: buys.filter(b => b <= tk).length - frozen.size };
 }
 function compute() {
-  const habitsById = Object.fromEntries(state.habits.map(h => [h.id, h]));
+  const habitsById = Object.fromEntries(state.habits.map(h => [h.id, h])), habitAt = (id, ts) => wasOf(id)?.find(x => tms(ts) < tms(x.t)) || habitsById[id];
   const evs = [...state.events].sort((a, b) => tms(a.ts) - tms(b.ts) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));   // 同一秒的照 id 排，每台裝置算出來才會一樣
   const per = {}, days = {};
   const solved = new Set(), rejected = new Set();
@@ -1782,7 +1798,7 @@ function compute() {
       } else { rejected.add(k); r.tag = '未通過'; }
       d.any = true;
     } else if (e.type === 'habit') {
-      const h = habitsById[e.habit];
+      const h = habitAt(e.habit, e.ts);
       const c = d.habits[e.habit] = (d.habits[e.habit] || 0) + 1;
       if (!h) r.tag = '習慣已刪除';
       else if (c > h.dailyMax) r.tag = '超過每日上限';
@@ -1831,7 +1847,7 @@ function compute() {
       if (pqWeeks.has(e.week)) r.tag = '這週的隊伍任務已經拿過獎勵，只記錄';
       else { const t = pqTier(e.id), c = PARTY.quest.coins[t.id]; pqWeeks.add(e.week); r = { xp: PARTY.quest.xp, coins: c, tag: `${t.name}隊伍寶箱` }; }
     } else if (e.type === 'focus') {           // 鎖機專注：一次專注 = units 段習慣（受每日上限限制）
-      const h = habitsById[e.habit], units = e.kind === 'curfew' ? 1 : e.units;
+      const h = habitAt(e.habit, e.ts), units = e.kind === 'curfew' ? 1 : e.units;
       if (e.result === 'done' || e.result === 'kept') {
         let n = 0;
         if (h) for (let i = 0; i < units; i++) { const c = d.habits[e.habit] = (d.habits[e.habit] || 0) + 1; if (c <= h.dailyMax) { n++; (hits.habit[e.habit] ||= []).push(hit); } }
@@ -2134,7 +2150,7 @@ function logHabit(id, btn) {
 /* ---------- event normalisation (shared by inbox / paste / form) ---------- */
 function eventTitle(e) {
   if (e.type === 'leetcode') return e.problem.id ? `${e.problem.id}. ${e.problem.title}` : e.problem.title;
-  if (e.type === 'habit') return state.habits.find(h => h.id === e.habit)?.name || e.habit;
+  if (e.type === 'habit') return habitAny(e.habit)?.name || e.habit;
   if (e.type === 'redeem') return `兌換：${e.reward?.name || ''}`;
   if (e.type === 'restraint' || e.type === 'relapse') return `${e.type === 'restraint' ? '忍住了' : '犯了'}：${state.bosses.find(b => b.id === e.boss)?.name || '已刪除的 Boss'}`;
   if (e.type === 'contract_open') return `契約：${goalText(e.goal)}`;
@@ -2149,7 +2165,7 @@ function eventTitle(e) {
   if (e.type === 'party_reward') return '和隊友打倒了共同 Boss';
   if (e.type === 'party_quest') return `完成隊伍任務：${PARTY_QUESTS.find(q => q.id === e.quest)?.text(e.members.length) || '每週任務'}`;
   if (e.type === 'focus') {
-    const n = state.habits.find(h => h.id === e.habit)?.name || e.habit;
+    const n = habitAny(e.habit)?.name || e.habit;
     if (e.kind === 'curfew') return e.result === 'kept' ? '宵禁守住了一整晚' : '宵禁中緊急解鎖';
     return e.result === 'done' ? `${n}（鎖機 ${e.minutes} 分）` : e.result === 'aborted' ? `緊急解鎖：${n}` : `取消專注：${n}`;
   }
@@ -2163,7 +2179,7 @@ function eventTitle(e) {
 }
 function eventIcon(e) {
   if (e.type === 'leetcode') return '🧩';
-  if (e.type === 'habit') return state.habits.find(h => h.id === e.habit)?.icon || '•';
+  if (e.type === 'habit') return habitAny(e.habit)?.icon || '•';
   if (e.type === 'redeem') return e.reward?.icon || '🎁';
   if (e.type === 'restraint') return '⚔️';
   if (e.type === 'relapse') return '🩹';
@@ -2177,7 +2193,7 @@ function eventIcon(e) {
   if (e.type === 'group_focus') return '🌳';
   if (e.type === 'party_reward') return '🛡️';
   if (e.type === 'party_quest') return '🧭';
-  if (e.type === 'focus') return e.result === 'aborted' ? '🔓' : e.result === 'cancelled' ? '↩️' : e.kind === 'curfew' ? '🌙' : state.habits.find(h => h.id === e.habit)?.icon || '🎯';
+  if (e.type === 'focus') return e.result === 'aborted' ? '🔓' : e.result === 'cancelled' ? '↩️' : e.kind === 'curfew' ? '🌙' : habitAny(e.habit)?.icon || '🎯';
   if (e.type === 'gate') return e.skipped ? '🫁' : '🔑';
   if (e.type === 'journal') return MOODS[e.mood]?.[0] || '📔';
   if (e.type === 'couple') return COUPLE_ACTS[e.act]?.[0] || '💞';
@@ -2325,6 +2341,7 @@ function validSettings(o) {
   if (Array.isArray(o.codeDays)) out.codeDays = o.codeDays.filter(c => c && dayOk(c.d) && typeof c.on === 'boolean').map(c => c.i ? { d: c.d, on: c.on, i: 1 } : { d: c.d, on: c.on }).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0).slice(-60);
   else if (o.code === false) out.codeDays = [{ ...OLD_CODE_OFF }];
   if (simpleOk(o.simple)) out.simple = o.simple;
+  const hw = validHabitWas(o.habitWas); if (hw) out.habitWas = hw;
   if (typeof o.hideLinkTip === 'boolean') out.hideLinkTip = o.hideLinkTip;
   if (Array.isArray(o.widgetHabits)) out.widgetHabits = o.widgetHabits.map(x => safeKey(x)).filter(Boolean).slice(0, 3);
   if (o.birthday === '' || validMMDD(o.birthday)) out.birthday = o.birthday;
@@ -2939,11 +2956,11 @@ let contractForm = false;   // 「今天」頁的開局表單是否展開
 function daysBetween(a, b) { const u = k => { const [y, m, d] = k.split('-').map(Number); return Date.UTC(y, m - 1, d); }; return Math.round((u(b) - u(a)) / 864e5); }
 function goalText(g) {
   if (g.kind === 'lc') return `解 ${g.target} 題 LeetCode`;
-  if (g.kind === 'habit') return `${state.habits.find(h => h.id === g.habit)?.name || '已刪除的習慣'} ${g.target} 次`;
+  if (g.kind === 'habit') return `${habitAny(g.habit)?.name || '已刪除的習慣'} ${g.target} 次`;
   const n = state.bosses.find(b => b.id === g.boss)?.name || '已刪除的 Boss';
   return g.target ? `${n}：最多犯 ${g.target} 次` : `${n}：一次都不犯`;
 }
-const goalIcon = g => g.kind === 'lc' ? '🧩' : g.kind === 'habit' ? state.habits.find(h => h.id === g.habit)?.icon || '•' : state.bosses.find(b => b.id === g.boss)?.icon || '👹';
+const goalIcon = g => g.kind === 'lc' ? '🧩' : g.kind === 'habit' ? habitAny(g.habit)?.icon || '•' : state.bosses.find(b => b.id === g.boss)?.icon || '👹';
 const sameGoal = (a, b) => a.kind === b.kind && a.habit === b.habit && a.boss === b.boss;
 function parseGoal(v, target) {
   v = String(v || ''); const i = v.indexOf(':'), kind = i < 0 ? v : v.slice(0, i), id = v.slice(i + 1), t = Math.round(Number(target) || 0);
@@ -3576,7 +3593,7 @@ function monthRecap(S, mk) {
   o.journal = js.filter(e => !e.quick).length; o.mood = Number(Object.entries(mc).sort((a, b) => b[1] - a[1])[0]?.[0]) || 0;
   o.watch = new Set(state.events.filter(e => e.type === 'watch' && e.day.startsWith(mk)).map(watchTitleKey)).size;
   o.spent = S.expense.months[mk] || 0; o.spendDays = [...S.expense.scored].filter(k => k.startsWith(mk)).length;
-  const top = Object.entries(o.habits).sort((a, b) => b[1] - a[1])[0]; o.topHabit = top ? { h: state.habits.find(h => h.id === top[0]), n: top[1] } : null;
+  const top = Object.entries(o.habits).sort((a, b) => b[1] - a[1])[0]; o.topHabit = top ? { h: habitAny(top[0]), n: top[1] } : null;
   return o;
 }
 const recapLabel = mk => { const [y, m] = mk.split('-').map(Number); return `${y} 年 ${m} 月`; };
@@ -3709,7 +3726,7 @@ function viewSettings(S) {
       <div class="btns"><button class="btn btn-ghost" data-act="export">下載備份</button><label class="btn btn-ghost" style="cursor:pointer">匯入備份<input type="file" id="importfile" accept=".json,application/json" class="sr"></label></div></section>
   </div></div>
   <section class="panel"><h2>鎖機與自動紀錄</h2>${guardSettingsHTML()}</section>
-  <section class="panel"><h2>習慣</h2><p class="hint">「紀錄方式」：用按的、只能鎖機（按鈕、小工具、AI 都不能記，只有手機鎖機專注完成才算）、都可以。鎖機專注每滿「一段」分鐘記一次。改數值會重新計算過去的紀錄。習慣 id 給 AI 用：${state.habits.map(h => `<code class="k">${esc(h.id)}</code>`).join(' ')}</p>
+  <section class="panel"><h2>習慣</h2><p class="hint">「紀錄方式」：用按的、只能鎖機（按鈕、小工具、AI 都不能記，只有手機鎖機專注完成才算）、都可以。鎖機專注每滿「一段」分鐘記一次。改分數、上限、分類，或刪掉習慣，都只影響之後的打卡，以前拿到的不會變。習慣 id 給 AI 用：${state.habits.map(h => `<code class="k">${esc(h.id)}</code>`).join(' ')}</p>
       <div class="hab-edit"><div class="hab-row head"><span>圖示</span><span>名稱</span><span>XP</span><span>代幣</span><span>每日上限</span><span>分類</span><span>紀錄方式</span><span>鎖機一段</span><span></span></div>${habitRows}</div>
       <div class="btns" style="margin-top:14px"><button class="btn btn-ghost" data-act="addhabit">新增習慣</button></div></section>`;
 }
@@ -4572,7 +4589,7 @@ function memories(tk, ix) {
 }
 function dayCard(k, d, S, label) {
   const [y, m, n] = k.split('-').map(Number), moods = d.journal.filter(e => e.mood), mood = (moods.filter(e => !e.quick).pop() || moods.at(-1))?.mood, open = jState() === 'open', sum = d.expense.reduce((a, e) => a + e.amount, 0), xp = S.days[k]?.xp || 0;
-  const chips = [...Object.entries(d.habits).map(([id, c]) => { const h = state.habits.find(x => x.id === id); return h ? `${esc(h.icon)} ${esc(h.name)}${c > 1 ? ` ×${c}` : ''}` : ''; }),
+  const chips = [...Object.entries(d.habits).map(([id, c]) => { const h = habitAny(id); return h ? `${esc(h.icon)} ${esc(h.name)}${c > 1 ? ` ×${c}` : ''}` : ''; }),
     d.lc ? `🧩 解題 ${d.lc} 次` : '', d.focus ? `🔒 鎖機 ${d.focus} 分` : '', d.crits ? `⚔️ 忍住 ${d.crits} 次` : '', d.share ? '💌 分享了日記' : ''].filter(Boolean);
   for (const e of d.journal) if (e.quick) for (const t of e.tags || []) chips.push(`#${esc(t)}`);
   const cats = [...new Set(d.expense.filter(e => e.amount).map(e => e.cat))];
@@ -6594,7 +6611,7 @@ document.addEventListener('click', e => {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
   else if (act === 'addhabit') { state.habits.push({ id: uid('h'), name: '新習慣', icon: '⭐', cat: 'life', xp: 5, coins: 3, dailyMax: 1 }); touchMeta(); save(); render(); }
-  else if (act === 'delhabit') { dropHabit(Number(t.dataset.i)); touchMeta(); save(); render(); }
+  else if (act === 'delhabit') { const h = state.habits[Number(t.dataset.i)]; if (!h) return; dropHabit(Number(t.dataset.i)); touchMeta(); save(); render(); toast(`刪掉「${esc(h.name)}」了，以前拿到的分數都還在。`); }
   else if (act === 'cloudsync') syncNow(true);
   else if (act === 'cloudlogout') cloudLogout();
   else if (act === 'appupdate') checkAppUpdate(true);
@@ -6711,9 +6728,10 @@ document.addEventListener('change', e => {
   else if (t.dataset.f) {
     const row = t.closest('.hab-row'), h = state.habits[Number(row.dataset.i)]; if (!h) return;
     const f = t.dataset.f;
-    h[f] = ['xp', 'coins', 'dailyMax'].includes(f) ? Math.max(f === 'dailyMax' ? 1 : 0, Number(t.value) || 0)
+    const v = ['xp', 'coins', 'dailyMax'].includes(f) ? num(t.value, f === 'dailyMax' ? 1 : 0, f === 'dailyMax' ? 100 : 1000, f === 'dailyMax' ? 1 : 0)
       : f === 'unitMin' ? clamp(Math.round(Number(t.value) || 25), 5, 240) : f === 'log' ? (LOG_MODES.some(([k]) => k === t.value) ? t.value : 'manual') : t.value;
-    touchMeta();
+    if (['xp', 'coins', 'dailyMax', 'cat'].includes(f) && v !== h[f]) keepHabitWas(h);
+    h[f] = v; touchMeta();
     save(); if (f === 'log') render(); else renderHeader(compute());
   }
 });

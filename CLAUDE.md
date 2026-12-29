@@ -31,6 +31,7 @@
 - **10 秒日記（build 37）**：只點心情和標籤的紀錄是 `journal` 事件加 `quick: 1`、`words: 0`，一樣有加密的空白 `enc`；不給分、不算「有紀錄」。`quickSave()` 回傳有沒有真的存到，日記鎖著或沒設密碼時 `quickRow()` 不能顯示表情按鈕，「已記下」只能從 `state.events` 判斷。寫了字要存成**新的一筆**再刪掉 quick 那筆，不能原地改（別台離線改心情會蓋掉內文）。算日記篇數、回憶時要排除 `quick`。
 - **簡單模式（build 38）**：`settings.simple`（true / false = 使用者自己切的；日期字串 = 新的人在引導選的，帳號更早就有紀錄時不算數），一律用 `isSimple()` 判斷。只能影響畫面，**`compute()` 不能看它**。會扣代幣或會過期的東西（進行中的契約、沒開的寶箱）收起來時也一定要看得到。
 - **情侶的每週回顧（build 39）**：`coupleWeek()` 只從 `coupleIndex()` 和 `party.days` 的心情整理，不能讀 `state.events`、不上傳任何東西。語氣是一起回顧：數字一律兩個人合計，不能分開算誰寫了幾篇，也不提誰沒寫、誰心情不好。
+- **習慣以前的分數（build 40）**：改 `xp` / `coins` / `dailyMax` / `cat` 或刪除之前一定要先呼叫 `keepHabitWas()`（刪除用 `dropHabit()`），舊值記在 `settings.habitWas`，`compute()` 用 `habitAt(id, ts)` 找打卡當時的分數。只要名稱、圖示時用 `habitAny(id)`（刪掉的也找得到）。
 - **雲端同步（build 26）**：`runSync()` 先把事件和設定全部拿到，再一次併進當下的 `state`（`mergeCloudRows()`、`mergeCloudMeta()` 裡不能有 `await`，不然等待時的打卡會被蓋掉）；先推設定再推事件；設定用 `canon()` 跟雲端比，不一樣就推。換 build、隔 24 小時、按「立即同步」會整份重新核對（所以新增事件類型一定要加 `APP_BUILD`）。只有使用者真的改設定才呼叫 `touchMeta()`，程式自己填的預設值不要。改同步後跑 `node sync/test/sync-two-devices-test.mjs`。
 - 雲端：Supabase（`SB` 常數，publishable key 本來就公開，靠 RLS 保護），資料表見 `sync/supabase-setup.sql`。
 - **本機紀錄屬於某一個帳號**（`state.owner`，build 8）：`bindAccount()` 在開機與登入時檢查，換另一個帳號登入時把目前的 `state` 收進 localStorage `goal.v1@<帳號 id>`、換成新帳號自己的紀錄；`syncNow()` 只在 `state.owner === myUid()` 時同步，連結的 Goal 資料夾也只給 `data/goal-data.json` 裡記的那個帳號讀寫（`folderMine()`）。新增同步路徑時要守住這條規則，不然會把一個人的紀錄傳到另一個帳號。
@@ -74,6 +75,7 @@
 - 測記帳：`node sync/test/spend-test.mjs`（不連網路，約 15 秒）。
 - 測時間軸和回憶：`node sync/test/life-test.mjs`。
 - 測情侶隊的時間軸和隱私：`node sync/test/couple-life-test.mjs`（兩個帳號、假的 Supabase）。
+- 測改習慣分數、刪習慣：`node sync/test/habit-score-test.mjs`。
 - 測情侶的每週回顧：`node sync/test/couple-week-test.mjs`。
 - 測簡單模式：`node sync/test/simple-test.mjs`。
 - 測 10 秒日記：`node sync/test/quick-diary-test.mjs`。
