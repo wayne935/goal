@@ -1,7 +1,7 @@
 {
   "name": "Goal 成就板",
   "short_name": "Goal",
-  "description": "解題、運動、讀論文都算數的個人成就板",
+  "description": "打卡、日記、影劇、記帳，把每天的小事變成成就",
   "lang": "zh-Hant",
   "start_url": "./index.html",
   "scope": "./",

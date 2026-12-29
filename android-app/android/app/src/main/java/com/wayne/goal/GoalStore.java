@@ -102,7 +102,7 @@ final class GoalStore {
         JSONArray b = new JSONArray();
         b.put(button("water", "💧", "喝一杯水", 8, 2, 1));
         b.put(button("exercise", "🏃", "運動", 2, 15, 10));
-        b.put(button("paper", "📄", "讀一篇論文", 3, 20, 12));
+        b.put(button("walk", "🚶", "散步或伸展", 2, 8, 5));
         put(s, "buttons", b);
         return s;
     }
