@@ -46,8 +46,8 @@ final class GuardState {
     private static final String PREFS = "goal_guard";
     static final long CANCEL_MS = 2 * 60_000L;          // 開始後 2 分鐘內取消不罰
     static final long TAMPER_GRACE_MS = 60_000L;         // 守護服務最多可以斷 1 分鐘（例如 App 更新）
-    static final String CH_FOCUS = "goal_focus", CH_GOAL = "goal_main";
-    static final int N_FOCUS = 41, N_DONE = 42, N_REMIND = 43, N_CURFEW = 44;
+    static final String CH_FOCUS = "goal_focus", CH_GOAL = "goal_main", CH_PARTY = "goal_party";
+    static final int N_FOCUS = 41, N_DONE = 42, N_REMIND = 43, N_CURFEW = 44, N_PARTY = 45;
 
     /** 任何模式都不擋：系統介面、權限視窗、電話與緊急求救、時鐘（鬧鐘要能響）。 */
     private static final Set<String> ALWAYS = new HashSet<>(Arrays.asList(
@@ -511,6 +511,7 @@ final class GuardState {
         GoalStore.put(r, "gateLeft", gateLeft(c));
         GoalStore.put(r, "gateUntil", gateUntil(c));
         GoalStore.put(r, "now", now);
+        GoalStore.put(r, "inbox", true);   // 這個版本會在背景檢查有沒有人找你
         return r;
     }
 
@@ -526,7 +527,8 @@ final class GuardState {
         PendingIntent pi = alarmIntent(c, action, code);
         if (at <= 0) { am.cancel(pi); return; }
         try {
-            if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+            // 檢查消息不用準時，讓系統跟別的鬧鐘排在一起比較省電
+            if (!GuardReceiver.INBOX.equals(action) && (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms())) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
             else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
         } catch (SecurityException e) {
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
@@ -548,6 +550,7 @@ final class GuardState {
         setAlarm(c, GuardReceiver.FOCUS_END, 1, s != null ? s.optLong("end") + 1000 : 0);
         JSONObject rm = config(c).optJSONObject("reminder");
         setAlarm(c, GuardReceiver.REMIND, 2, rm != null && rm.optBoolean("on", false) ? nextAt(rm.optString("time", "21:30"), now) : 0);
+        setAlarm(c, GuardReceiver.INBOX, 5, Inbox.nextAt(c, now));
         if (curfewOn(c)) {
             long warn = 0, end = 0;
             for (int off = 1; off >= -1; off--) {
@@ -564,18 +567,20 @@ final class GuardState {
     }
 
     // ---------- 通知 ----------
-    private static NotificationManager nm(Context c) {
+    static NotificationManager nm(Context c) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null && Build.VERSION.SDK_INT >= 26) {
             if (nm.getNotificationChannel(CH_FOCUS) == null)
                 nm.createNotificationChannel(new NotificationChannel(CH_FOCUS, "專注倒數", NotificationManager.IMPORTANCE_LOW));
             if (nm.getNotificationChannel(CH_GOAL) == null)
                 nm.createNotificationChannel(new NotificationChannel(CH_GOAL, "完成與提醒", NotificationManager.IMPORTANCE_DEFAULT));
+            if (nm.getNotificationChannel(CH_PARTY) == null)
+                nm.createNotificationChannel(new NotificationChannel(CH_PARTY, "有人找你", NotificationManager.IMPORTANCE_DEFAULT));
         }
         return nm;
     }
 
-    private static boolean canNotify(Context c) {
+    static boolean canNotify(Context c) {
         return Build.VERSION.SDK_INT < 33 || c.checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED;
     }
 
@@ -585,7 +590,7 @@ final class GuardState {
         return PendingIntent.getActivity(c, open == null ? 10 : open.hashCode(), i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    private static Notification.Builder builder(Context c, String ch) {
+    static Notification.Builder builder(Context c, String ch) {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, ch) : new Notification.Builder(c);
         return b.setSmallIcon(R.mipmap.ic_launcher).setAutoCancel(true);
     }
@@ -610,11 +615,31 @@ final class GuardState {
                 .setStyle(new Notification.BigTextStyle().bigText(text)).setContentIntent(openApp(c, null)).build());
     }
 
-    /** 晚上提醒：今天還沒紀錄時強調「保住連續天數」，有紀錄了就提醒補登和每日任務。 */
+    /** 好幾天沒打開時提醒的日子：越來越少，才不會被當成騷擾而整個關掉。 */
+    static boolean remindDay(int away) {
+        return away <= 3 || away == 5 || away == 7 || away == 14 || away % 30 == 0;
+    }
+
+    /** 晚上提醒：今天還沒紀錄時強調「保住連續天數」，有紀錄了就提醒補登和每日任務；兩天以上沒打開就換說法。 */
     static void notifyReminder(Context c) {
         NotificationManager n = nm(c);
         if (n == null || !canNotify(c)) return;
         JSONObject s = GoalStore.currentSummary(c);
+        int away = GoalStore.awayDays(c);
+        if (away >= 2) {
+            int cloud = Inbox.cloudAway(c);   // 這支手機沒打開，但可能在電腦上記了
+            if (cloud == 0) return;
+            if (cloud > 0) away = Math.min(away, Math.max(2, cloud));
+            if (!remindDay(away)) return;
+            String bonus = s.optBoolean("comeback", false) ? "回來的 3 天 XP ×1.5。" : "";
+            String t = away == 2 ? "今天過得怎麼樣？" : away < 7 ? "👋 好久不見" : "想到的時候再回來就好";
+            String x = away == 2 ? "點一下心情，或記一杯水，10 秒就好。" + bonus
+                    : away < 7 ? "不用補前幾天的，今天記一件小事就好。" + bonus
+                    : "等級、代幣和徽章都幫你留著。這陣子有什麼想記下來的嗎？";
+            n.notify(N_REMIND, builder(c, CH_GOAL).setContentTitle(t).setContentText(x)
+                    .setStyle(new Notification.BigTextStyle().bigText(x)).setContentIntent(openApp(c, null)).build());
+            return;
+        }
         int xp = s.optInt("todayXp"), streak = s.optInt("streak"), freezes = s.optInt("freezes");
         boolean active = s.optBoolean("active", false) || xp > 0;
         JSONObject q = s.optJSONObject("quests");

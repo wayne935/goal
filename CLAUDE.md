@@ -13,7 +13,7 @@
 ## 發佈規則（重要）
 - **推到 main = 立刻上線**：Pages 一兩分鐘內更新，手機 App 下次開啟就會下載。開發請在分支上做，測過再合併到 main。
 - 每次修改 `index.html`：`const APP_BUILD = N;` +1，`version.json` 的 `build` 改成同一個數字（App 比對兩者，不一致就不更新）。`android-app/www/` 是建置時才複製的，不用手動同步。
-- 只改網頁時不用重新建置 App。改了 `android-app/` 的原生程式（Java、小工具 XML）時：`GoalUpdater.NATIVE_VERSION`（目前 6）+1，`version.json` 的 `minNative` 改成同一個數字，並告訴使用者要執行 `build-android.bat` 重新建置。
+- 只改網頁時不用重新建置 App。改了 `android-app/` 的原生程式（Java、小工具 XML）時：`GoalUpdater.NATIVE_VERSION`（目前 7）+1，`version.json` 的 `minNative` 改成同一個數字，並告訴使用者要執行 `build-android.bat` 重新建置。
 - 更新 `ROADMAP.md` 的狀態與「執行紀錄」（日期 + build + 一句話）。
 
 ## 架構（全部在單一 `index.html`）
@@ -52,6 +52,8 @@
 
 - **好幾天沒來（build 45）**：`welcomeNote()` 在 `AWAY.min` 天沒紀錄時出現（登入的人要等 `levelReady`），出現時不要再放別的催促提示；語氣不提「斷了」「漏了幾天」。`nudgesToMe(tk, S)` 算上次有紀錄之後收到的全部。通知權限沒開由 `notifyNote()` 提醒。原生端有 `guard.status.inbox` 才會背景檢查隊伍消息，網頁用 `inboxSeen()` 告訴它看到哪裡；新增會通知的東西時兩邊都要改。
 
+- **有人找你時通知（NATIVE_VERSION 7）**：`Inbox.java` 每 20 分鐘（`setAndAllowWhileIdle`，半夜 0～8 點不檢查）用自己的登入讀雲端，看到哪裡記在 `goal_inbox` 的 `at_<帳號 id>`（雲端時間字串直接比大小）。留言以外不顯示內容。`GuardState.notifyReminder()` 在 `awayDays()` ≥ 2 時換說法、只在 `remindDay()` 的日子跳。
+
 - **搜尋（build 32）**：`srOpen()` 借用 `wwShell()`（class 加 `srv`），`srEntries()` 每次從 `state.events` 現找；關鍵字和解密後的日記不能存進 localStorage 或傳出去，標示找到的字一律用 `srMark()`（裡面有 `esc()`）。新增有文字的事件類型時，確認 `eventTitle()`、`note` 或 `review` 找得到。
 
 - **我們的時間軸（build 29）**：`viewCoupleLife()`、`coupleIndex()`、`coupleCard()` 只能讀 `party` 物件（雲端上兩個人都讀得到的），**不能讀 `state.events`**，私人日記、記帳、沒分享的影劇才不會混進來。每日一問和一起看的片要兩個人都有才放進去（RLS 之外再擋一次）。以前的資料只在 `cpDeep()` 時拉（`party.raw.deep`），只放記憶體。測試 `node sync/test/couple-life-test.mjs`。
@@ -88,6 +90,7 @@
 - 測 10 秒日記：`node sync/test/quick-diary-test.mjs`。
 - 測日記照片：`node sync/test/photo-test.mjs`（兩個帳號、假的 Storage，約 1 分鐘）；權限 `bash sync/test/run-party-v7-test.sh`。
 - 測好幾天沒來、通知提示：`node sync/test/away-test.mjs`。
+- 原生程式的編譯檢查和通知邏輯：`bash android-app/test/run-inbox-test.sh`（第一次會下載 jar，約 10 秒）。
 - 測搜尋：`node sync/test/search-test.mjs`。
 - 測任務獎勵不會回頭變少：`node sync/test/quest-test.mjs`。
 - 測第一次使用的引導（新的人、舊使用者、新裝置登入）：`node sync/test/intro-test.mjs`。

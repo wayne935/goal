@@ -1,0 +1,1 @@
+package com.getcapacitor; public class BridgeActivity extends android.app.Activity { @Override protected void onCreate(android.os.Bundle b){} public void registerPlugin(Class<? extends Plugin> p){} @Override public void onStart(){} @Override public void onStop(){} @Override protected void onNewIntent(android.content.Intent i){} }

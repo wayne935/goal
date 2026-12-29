@@ -1,6 +1,6 @@
 # 接下來要實作的事
 
-> 更新：2026-12-29　｜　目前網頁 build 45，原生 NATIVE_VERSION 6（`version.json` 的 minNative 6）
+> 更新：2026-12-29　｜　目前網頁 build 45，原生 NATIVE_VERSION 7（`version.json` 的 minNative 7）
 > 先讀 `CLAUDE.md`（架構、發佈規則、測試方法）。設計理由與研究依據在 `PLAN.md` 第 8 節。
 
 ## 目前狀態
@@ -88,6 +88,8 @@
 - **build 30「今天」頁瘦身（2026-12-29）**：`fold()` / `foldOpen()` / `FOLDS`、今天的紀錄先顯示 3 筆（`LOG_SHORT`）、手機打卡格圖示和名字同一行。測試 `node sync/test/today-test.mjs`。
   - 已知取捨：每台裝置各自記哪幾塊打開；沒有移除任何功能，也沒有改面板順序。
 
+- **NATIVE_VERSION 7 有人找你時通知（2026-12-29，PLAN 12.4）**：`Inbox.java`、`GuardReceiver.INBOX`、`GuardState.remindDay()`、`GoalStore.awayDays()`；測試 `bash android-app/test/run-inbox-test.sh`。**還沒在實機跑過**。
+  - 🙋 使用者要做：每一支手機重新安裝一次 App，允許通知，再請對方戳一下，把 App 關掉等 20～30 分鐘。
 - **build 45 好幾天沒來的人（2026-12-29，PLAN 12.4）**：`AWAY`、`welcomeNote()`、`awayDays()`、`lastActive()`、`notifyNote()`、`askNotify()`、`inboxSeen()`、`settings.guard.social`；測試 `node sync/test/away-test.mjs`。
 - **build 44 避開狀態列和手勢列（2026-12-29，實機回饋）**：全螢幕畫面、圖片、慶祝動畫、提示訊息、橫放的頁首都讓開系統列；日記 / 影劇 / 記帳 / 搜尋上面那排固定在上方。測試 `node sync/test/safe-area-test.mjs`。
 - **build 43 日記照片（2026-12-29，PLAN 12.2）**：`PHOTO`、`phAdd()`、`phSend()`、`phSweep()`、`phShare()`、`phView()`、`phZip()`；測試 `node sync/test/photo-test.mjs`、`bash sync/test/run-party-v7-test.sh`。

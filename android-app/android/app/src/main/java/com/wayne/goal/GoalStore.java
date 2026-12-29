@@ -14,6 +14,7 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
@@ -21,6 +22,7 @@ import java.util.HashSet;
 import java.util.Locale;
 import java.util.Random;
 import java.util.Set;
+import java.util.TimeZone;
 
 /**
  * Goal 的原生端資料：登入狀態、widget 顯示資料、widget 打卡佇列，以及上傳到 Supabase。
@@ -142,6 +144,28 @@ final class GoalStore {
         return s;
     }
 
+    /** 幾天沒打開（也沒用小工具、鎖機）：存著的摘要是哪一天的。還沒有資料算 0。 */
+    static synchronized int awayDays(Context c) {
+        JSONObject s = getSummary(c);
+        return s == null ? 0 : daysBetween(s.optString("day"), dayKey(s.optInt("dayStartHour", 4)));
+    }
+
+    /** 這個時間是幾天前（照一天從幾點開始算）。 */
+    static int daysSince(Context c, long ms) {
+        JSONObject s = getSummary(c);
+        int h = s == null ? 4 : s.optInt("dayStartHour", 4);
+        return daysBetween(dayKey(ms, h), dayKey(h));
+    }
+
+    private static int daysBetween(String from, String to) {
+        SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+        f.setTimeZone(TimeZone.getTimeZone("UTC"));
+        try {
+            Date a = f.parse(from), b = f.parse(to);
+            return a == null || b == null ? 0 : (int) Math.max(0, (b.getTime() - a.getTime()) / 86400_000L);
+        } catch (ParseException e) { return 0; }
+    }
+
     // ---------- widget logging ----------
     /** 記錄一次習慣：放進佇列並更新 widget 顯示。回傳習慣名稱。 */
     static synchronized String logHabit(Context c, String habit) {
@@ -260,8 +284,11 @@ final class GoalStore {
     }
 
     // ---------- helpers ----------
-    static String dayKey(int startHour) {
+    static String dayKey(int startHour) { return dayKey(System.currentTimeMillis(), startHour); }
+
+    private static String dayKey(long ms, int startHour) {
         Calendar cal = Calendar.getInstance();
+        cal.setTimeInMillis(ms);
         cal.add(Calendar.HOUR_OF_DAY, -startHour);
         return String.format(Locale.US, "%04d-%02d-%02d", cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH));
     }
