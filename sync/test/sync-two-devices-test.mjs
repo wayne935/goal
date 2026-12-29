@@ -100,6 +100,15 @@ const both = async (a, b) => { await a.sync(); await b.sync(); await a.sync(); a
   [a, b] = await both(pc, ph); ok('同步後才按復原，兩台都回來', a.ids.includes('old') && b.ids.includes('old') && a.coins === b.coins, [a.ids, b.ids]);
   await pc.ctx.close(); await ph.ctx.close(); }
 
+{ console.log('\n— 小工具打卡後馬上刪除，原生端的上傳比刪除還晚到');
+  const w = { id: 'w1', type: 'habit', habit: 'water', ts: ts(1), source: 'widget' }, c = new Cloud(); c.put(custom('z', 5, 5, 48)); const pc = await device(c), ph = await device(c); await pc.open(); await ph.open(); await both(pc, ph);
+  await ph.run(e => { addEvent(e); commit(); }, w); await ph.sync(); await ph.run(() => removeEvent('w1')); await ph.sync(); await pc.sync(); ok('刪除已經傳到雲端', c.events.get('w1').deleted);
+  c.put(w); await ph.sync(); await ph.sync(); let [a, b] = await both(pc, ph); ok('晚到的上傳不會讓它又出現，雲端也改回刪除', !a.ids.includes('w1') && !b.ids.includes('w1') && c.events.get('w1').deleted, [a.ids, b.ids]);
+  c.put(w); await pc.sync(); [a, b] = await both(pc, ph); ok('由另一台先看到也一樣', !a.ids.includes('w1') && !b.ids.includes('w1') && c.events.get('w1').deleted, [a.ids, b.ids]);
+  await ph.run(e => { addEvent({ ...e, id: 'w2' }); commit(); removeEvent('w2'); }, w); await ph.sync(); await ph.run(e => { addEvent({ ...e, id: 'w3' }); commit(); }, w); await both(pc, ph); await ph.run(() => removeEvent('w3')); await both(pc, ph);
+  await ph.run(() => [...document.querySelectorAll('.toast button')].filter(x => x.textContent === '復原').at(-1).click()); [a, b] = await both(pc, ph); ok('自己按「復原」，兩台都回來', a.ids.includes('w3') && b.ids.includes('w3') && !b.ids.includes('w2'), [a.ids, b.ids]);
+  await pc.ctx.close(); await ph.ctx.close(); }
+
 { console.log('\n— 重新綁定帳號（同步紀錄清空）後，刪除仍然會傳出去');
   const c = new Cloud(); c.put(custom('x', 5, 5, 48)); const pc = await device(c), ph = await device(c);
   await pc.open(); await ph.open(); await both(pc, ph);
