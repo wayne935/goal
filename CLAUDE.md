@@ -66,6 +66,7 @@
 - 網路（build 31）：連 Supabase 一律用 `netFetch()`（或 `sbRest()`），連不上時丟出的錯誤 `e.net` 是 true。只有伺服器明確回 400 / 401 / 403 才能登出。
 - 鍵盤（build 31）：`render()` 會把焦點放回同一顆按鈕（`focusKey()` 靠 `data-*` 認，同一頁不要有兩顆屬性一樣但功能不同的按鈕）；新的全螢幕畫面要有 `role="dialog"`，並加進 `dialogBox()`。
 - 次要文字用 `--chalk-dim`，不要再加 `opacity` 變淡（對比會低於 4.5）。
+- 手機的狀態列、挖孔、手勢列會蓋在網頁上（build 44）：貼到螢幕邊緣的東西（`position:fixed` / `sticky`）一律用 `--st`（上）、`--sb`（下）、`--sx`（左右）、`--gx`（左右邊距）讓開，不要寫死 `top:0` 加固定 padding。新的全螢幕畫面用 `.jwv` + `.jw` + `.jwh`，並加進 `safe-area-test.mjs`。
 - 動畫都要尊重 `reducedMotion()`；音效用 `chime(kind)`，震動用 `haptic(kind)`。
 
 ## 怎麼測試
@@ -88,6 +89,7 @@
 - 測任務獎勵不會回頭變少：`node sync/test/quest-test.mjs`。
 - 測第一次使用的引導（新的人、舊使用者、新裝置登入）：`node sync/test/intro-test.mjs`。
 - 測「今天」頁的收合：`node sync/test/today-test.mjs`。
+- 測按鈕有沒有被狀態列、手勢列蓋住（直放、三顆按鍵、橫放）：`node sync/test/safe-area-test.mjs`（約 1 分鐘）。
 - 測離線、弱網路、登入憑證、鍵盤：`node sync/test/offline-keyboard-test.mjs`。
 - 測從舊版直接更新：`node sync/test/upgrade-test.mjs [舊版 commit]`（預設 build 25）。改到事件、`compute()`、`migrate()`、同步時一定要跑。
 - 測影劇：雲端 session 連不到 TMDB（api.themoviedb.org、image.tmdb.org 都被擋），用 Playwright 的 `route` 攔 `…supabase.co/functions/v1/tmdb?path=…` 回假的搜尋結果（記得放幾筆壞資料：person、`javascript:` 海報、`<img onerror>` 片名），`image.tmdb.org` 回一張假圖。代轉函式本身用 `node sync/test/tmdb-function-test.mjs` 測。
