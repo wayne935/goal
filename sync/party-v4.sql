@@ -146,6 +146,11 @@ revoke all on public.goal_exchange, public.goal_exchange_replies, public.goal_da
 grant select, delete on public.goal_exchange to authenticated;
 grant insert (party_id, entry_id, day, mood, title, body) on public.goal_exchange to authenticated;
 grant update (party_id, entry_id, day, mood, title, body) on public.goal_exchange to authenticated;   -- 網頁用 upsert（on_conflict=author,entry_id）覆蓋；政策限制只能留在自己的隊伍
+do $$ begin   -- 已經執行過 party-v7.sql（日記照片）又重跑這個檔案時，把照片欄位的權限也補回來
+  if exists (select 1 from pg_attribute where attrelid = 'public.goal_exchange'::regclass and attname = 'photos' and not attisdropped) then
+    grant insert (photos), update (photos) on public.goal_exchange to authenticated;
+  end if;
+end $$;
 grant select, delete on public.goal_exchange_replies to authenticated;
 grant insert (entry, body, emoji) on public.goal_exchange_replies to authenticated;
 grant select on public.goal_daily_answers to authenticated;

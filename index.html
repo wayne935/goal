@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Goal 成就板</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://image.tmdb.org; connect-src 'self' https://cpfokqjomhznacezjpcx.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://image.tmdb.org; connect-src 'self' https://cpfokqjomhznacezjpcx.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#24473d">
 <link rel="manifest" href="manifest.json">
@@ -669,6 +669,24 @@ textarea.in.jwb{font-family:var(--ff-zh);font-size:17px;line-height:1.75;min-hei
   .stats.jstats{grid-template-columns:repeat(2,1fr)}
 }
 
+/* ---------- 日記照片（build 43） ---------- */
+.phs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.phb{position:relative;width:96px;height:96px;padding:0;border:0;border-radius:12px;overflow:hidden;background:rgba(0,0,0,.28);cursor:pointer;flex:none}
+.phb img{display:block;width:100%;height:100%;object-fit:cover}
+.phb img:not([src]){visibility:hidden}
+.phb[data-why]::after{content:"📷 " attr(data-why);position:absolute;inset:0;display:grid;place-items:center;padding:6px;font-size:13px;line-height:1.35;color:var(--chalk-dim)}
+.phw{position:relative}
+.phw .phx{position:absolute;top:2px;right:2px;background:rgba(5,15,12,.8);color:var(--chalk)}
+.jwph{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.jwph .phs{margin:0}
+.phadd{position:relative;cursor:pointer}
+.phadd input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer;font-size:0}
+.phadd:focus-within{outline:3px solid var(--brass-hi);outline-offset:2px}
+.imgview.phv{z-index:50;background:rgba(5,15,12,.94)}
+.phv .iv{max-width:min(1100px,100%)}
+.phv img{width:auto;max-width:100%;max-height:calc(100dvh - 150px);border-radius:10px}
+.phv img:not([src]){visibility:hidden}
+
 /* ---------- 情侶隊（build 23） ---------- */
 :root{--rose:#ef8fa6;--rose-hi:#ffc6d3;--rose-lo:rgba(239,143,166,.13);--rose-line:rgba(239,143,166,.4)}
 .couplep{background:linear-gradient(160deg,var(--rose-lo),rgba(8,26,20,.26) 60%)}
@@ -1187,7 +1205,7 @@ if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw
    ========================================================= */
 /* 版本號：每次修改這個檔案都要 +1，並同步更新 version.json 的 build。
    Android App 會比對這個數字，有新版就自動下載。 */
-const APP_BUILD = 42;
+const APP_BUILD = 43;
 const LS_KEY = 'goal.v1';
 const TAB_KEY = 'goal.tab';
 /* 手機底部只放 5 個分頁：日記、影劇、徽章牆、紀錄、設定收進「我的」，頁面上方有子分頁 */
@@ -2132,7 +2150,8 @@ function removeEvent(id) {
   const i = state.events.findIndex(e => e.id === id); if (i < 0) return;
   if (locked(state.events[i])) { toast(state.events[i].type === 'focus' ? '緊急解鎖的紀錄不能刪除。' : '契約簽下超過 1 小時，不能取消了。'); return; }
   const [ev] = state.events.splice(i, 1); state.deleted.push(id); commit();
-  if (ev.type === 'journal' && party.shared.has(id)) cpUnshare(id, null, true);   // 刪掉的日記也從交換日記收回
+  if (ev.type === 'journal' && party.shared.has(id)) cpUnshare(id, null, true, photosOf(ev));   // 刪掉的日記也從交換日記收回
+  if (ev.type === 'journal') phDrop(photosOf(ev), 'd', PHOTO.undo);   // 照片晚一點才刪，按「復原」時還在
   if (ev.type === 'watch' && ev.with && isCouple() && party.v5) cwUnshare(ev, true);   // 一起看的心得也收回
   if (ev.type === 'expense' && ev.split) moneySync();   // 兩個人的花費，另一半那邊也拿掉
   toast(`已刪除「${esc(eventTitle(ev))}」`, { label: '復原', fn: () => {
@@ -2252,6 +2271,7 @@ function validEvent(e) {
     case 'freeze_buy': return Number.isInteger(e.cost) && e.cost >= 0 && e.cost <= 1e4 ? e : null;
     // 日記只由網頁自己產生（normalize 不接受）；內容是加密的，這裡只檢查格式
     case 'journal': {
+      if (e.photos != null && !photosOk(e.photos)) { const { photos, ...x } = e; e = x; }   // 照片編號（build 43）格式不對就拿掉，日記留著
       const n = e.enc, intIn = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
       if (e.quick != null && !(e.quick === 1 && e.words === 0)) { const { quick, ...x } = e; e = x; }   // quick = 只記心情（build 37）。舊版 App 幫它補了字就是一般日記，不能丟掉
       if (!dayOk(e.day) || !intIn(e.words, 0, 20000) || (e.mood != null && !intIn(e.mood, 1, 5)) || (e.editedAt != null && !isoOk(e.editedAt))) return null;
@@ -2639,8 +2659,8 @@ function render(mode) {
     console.error(err); shownHTML = '';
     v.innerHTML = `<section class="panel"><h2>這一頁顯示不出來</h2><p class="hint">發生錯誤：${esc(err.message)}。其他分頁和資料不受影響，請把這段訊息告訴 Claude。</p></section>`;
   }
-  if (tab === 'life') fillJournal();
-  if (tab === 'journal') { fillJournal(); if (jf.view === 'ex' && isCouple()) cpMarkSeen(); }
+  if (tab === 'life') { fillJournal(); fillPhotos(); }
+  if (tab === 'journal') { fillJournal(); fillPhotos(); if (jf.view === 'ex' && isCouple()) cpMarkSeen(); }
   if (tab === 'spend') moneyMarkSeen();
   if (keepId) { const i = document.getElementById(keepId); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
   if (pendingStamp && tab === 'today') requestAnimationFrame(playStamp);
@@ -3387,21 +3407,22 @@ function coupleReward(act) {
 async function cpShare(id, btn, quiet) {
   const e = state.events.find(x => x.id === id && x.type === 'journal'); if (!e || !isCouple()) return;
   let v; try { v = await jDecrypt(e); } catch (err) { toast('這篇解不開，沒辦法分享。'); return; }
-  const body = cut(v.b, JOURNAL.maxLen) ? v.b.slice(0, JOURNAL.maxLen) : cut(v.t, JOURNAL.titleLen); if (!body.trim()) { toast('這篇沒有內容可以分享。'); return; }
+  const pics = photosOf(e), body = cut(v.b, JOURNAL.maxLen) ? v.b.slice(0, JOURNAL.maxLen) : cut(v.t, JOURNAL.titleLen) || (pics.length && photosOn() ? '📷' : ''); if (!body.trim()) { toast('這篇沒有內容可以分享。'); return; }
   if (btn) btn.disabled = true;
   try {
-    await partyApi.share({ party_id: party.info.id, entry_id: e.id, day: e.day, mood: e.mood || null, title: cut(v.t, JOURNAL.titleLen), body });
+    if (photosOn()) await phShare(pics);   // 先放照片再分享，對方看到時照片一定在
+    await partyApi.share({ party_id: party.info.id, entry_id: e.id, day: e.day, mood: e.mood || null, title: cut(v.t, JOURNAL.titleLen), body, ...(photosOn() ? { photos: pics } : {}) });
     const again = party.shared.has(e.id); party.shared.add(e.id); (party.raw.myShared ||= []).push({ entry_id: e.id });
     const got = again ? '' : coupleReward('share'), pn = esc(partner()?.name || '另一半');
     if (!quiet || got) toast(again ? `更新了分享給${pn}的那一篇。` : `分享給${pn}了${got ? `：${got}` : '。'}`);
     render(); syncParty();
   } catch (err) { toast(esc(partyErr(err))); if (btn && btn.isConnected) btn.disabled = false; }
 }
-async function cpUnshare(entry, btn, quiet) {
+async function cpUnshare(entry, btn, quiet, pics = photosOf(state.events.find(e => e.id === entry))) {
   const me = myUid(); if (!me || !party.info) return;
   if (btn) btn.disabled = true;
   try {
-    await partyApi.unshare(me, entry); party.shared.delete(entry);
+    await partyApi.unshare(me, entry); party.shared.delete(entry); if (pics.length) { phDrop(pics, 's'); phSync(); }
     if (party.raw) { party.raw.myShared = (party.raw.myShared || []).filter(x => x && x.entry_id !== entry); party.raw.exchange = (party.raw.exchange || []).filter(x => !(x && x.author === me && x.entry_id === entry)); }
     applyParty(party.raw); saveParty();
     if (!quiet) toast('收回了，另一半看不到這篇了。'); render();
@@ -3447,14 +3468,14 @@ function viewExchange() {
     return `<article class="jent xent${mine ? ' mine' : ''}${isNew ? ' new' : ''}">
       <div class="jh"><span class="jm" ${m ? `title="${m[1]}"` : 'aria-hidden="true"'}>${m ? m[0] : '📔'}</span><b>${who(x.author)}</b><span class="dim">${esc(dayLabel(x.day))}${x.upd !== x.at ? '・改過' : ''}</span>${isNew ? '<span class="xnew">新的</span>' : ''}
         ${mine ? `<span class="jact"><button class="mini" data-act="cpunshare" data-id="${esc(x.entry)}">收回</button></span>` : ''}</div>
-      ${x.title ? `<h3 class="jt">${esc(x.title)}</h3>` : ''}<p class="jb">${esc(x.body)}</p>${x.body.length > 160 || x.body.split('\n').length > 6 ? '<button class="mini jmore" data-act="jmore">展開</button>' : ''}
+      ${x.title ? `<h3 class="jt">${esc(x.title)}</h3>` : ''}<p class="jb">${esc(x.body)}</p>${x.body.length > 160 || x.body.split('\n').length > 6 ? '<button class="mini jmore" data-act="jmore">展開</button>' : ''}${phRow(x.photos, x.author)}
       ${repList ? `<ul class="xreps">${repList}</ul>` : ''}
       <form class="xreply" data-entry="${esc(x.id)}" autocomplete="off"><div class="xemos" role="group" aria-label="用表情回覆">${COUPLE.emojis.map(em => `<button type="button" class="xemob" data-act="cpemo" data-id="${esc(x.id)}" data-e="${esc(em)}" aria-label="回覆 ${esc(em)}">${esc(em)}</button>`).join('')}</div>
         <div class="row"><label class="field grow"><span class="sr">回覆</span><input class="in" id="cpr-${esc(x.id)}" name="body" maxlength="${COUPLE.reply}" placeholder="${mine ? '補充一句…' : `回覆${pn}…`}" value="${esc(cpUI.drafts[x.id] || '')}"></label><button class="btn btn-ghost" type="submit">送出</button></div></form></article>`;
   };
   const one = cpUI.only && party.exchange.find(x => x.id === cpUI.only), list = one ? [one] : party.exchange.slice(0, COUPLE.pull);
   return `<section class="panel couplep"><div class="rhead"><h2>💌 交換日記</h2><button class="btn btn-ghost" data-act="cpsync">重新整理</button></div>
-      <p class="hint" style="margin:0">在「我的日記」按「💌 分享」，那一篇會複製一份給${pn}看（這份不加密，可以隨時收回）。每天第一次分享、第一次回覆${pn}各 +${COUPLE.xp} XP、+${COUPLE.coins} 代幣。</p></section>
+      <p class="hint" style="margin:0">在「我的日記」按「💌 分享」，那一篇會複製一份給${pn}看（這份${photosOn() ? '和裡面的照片' : ''}不加密，可以隨時收回）。每天第一次分享、第一次回覆${pn}各 +${COUPLE.xp} XP、+${COUPLE.coins} 代幣。</p></section>
     <section class="panel">${one ? '<div class="btns"><button class="btn btn-ghost btn-sm" data-act="cpex">看全部的交換日記</button></div>' : ''}${list.length ? list.map(item).join('') : `<p class="empty">還沒有交換日記。寫日記時打開「分享給${pn}」，或在「我的日記」按「💌 分享」。</p>`}</section>`;
 }
 
@@ -4277,7 +4298,7 @@ const b64ok = (v, lo, hi) => typeof v === 'string' && v.length >= lo && v.length
 const rnd = n => crypto.getRandomValues(new Uint8Array(n));
 const jc = { slot: '', key: null, loading: false, plain: new Map(), other: {}, newCode: '', busy: false };
 const jf = { month: 0, tag: '', day: '', more: 20, view: 'mine' };   // 日記分頁的篩選（不存）；view：mine / ex（交換日記）
-const jw = { id: null, scored: new Set() };              // 寫日記畫面
+const jw = { id: null, scored: new Set(), photos: [] };              // 寫日記畫面
 const jCryptoOk = () => !!(globalThis.crypto && crypto.subtle && globalThis.indexedDB);
 const jSlot = kid => `${state.owner || 'local'}:${kid}`;
 const JDRAFT = () => `goal.jdraft@${state.owner || 'local'}`;
@@ -4335,7 +4356,7 @@ function jState() {
   if (!jCryptoOk()) return 'locked';
   const slot = jSlot(k.kid);
   if (jc.slot !== slot) {
-    if (!jc.slot.startsWith(`${state.owner || 'local'}:`)) jc.plain.clear();   // 換帳號：解密過的快取不留
+    if (!jc.slot.startsWith(`${state.owner || 'local'}:`)) { jc.plain.clear(); phForget(); }   // 換帳號：解密過的快取不留
     jc.slot = slot; jc.key = null; jc.loading = true;
     jc.wait = jIdbGet(slot).then(key => { if (jc.slot === slot) { jc.key = key || null; jc.loading = false; jReady(); } })
       .catch(() => { if (jc.slot === slot) { jc.loading = false; jReady(); } });
@@ -4411,13 +4432,13 @@ async function jNewCode(f) {
 }
 async function jLock() {
   if (state.jkey) await jIdbDel(jSlot(state.jkey.kid)).catch(() => {});
-  jc.key = null; jc.slot = ''; jc.plain.clear(); jc.other = {}; toast('這台裝置的日記鎖起來了，下次要輸入日記密碼。'); render();
+  jc.key = null; jc.slot = ''; jc.plain.clear(); jc.other = {}; phForget(); toast('這台裝置的日記鎖起來了，下次要輸入日記密碼。'); render();
 }
 /* ---------- 寫日記畫面（放在 #view 外面，重新整理畫面時不會打斷輸入） ---------- */
 function jDraft() {
   try { const d = JSON.parse(lsGet(JDRAFT())); if (!d || typeof d !== 'object') return null;
     return { day: dayOk(d.day) ? d.day : todayKey(), mood: Number.isInteger(d.mood) && d.mood >= 1 && d.mood <= 5 ? d.mood : 0,
-      tags: Array.isArray(d.tags) ? d.tags.map(cleanTag).filter(Boolean).slice(0, JOURNAL.tags) : [], title: str(d.title, JOURNAL.titleLen), body: str(d.body, JOURNAL.maxLen) };
+      tags: Array.isArray(d.tags) ? d.tags.map(cleanTag).filter(Boolean).slice(0, JOURNAL.tags) : [], title: str(d.title, JOURNAL.titleLen), body: str(d.body, JOURNAL.maxLen), photos: photosOf(d) };
   } catch (e) { return null; }
 }
 function jFormData(f) {
@@ -4425,20 +4446,20 @@ function jFormData(f) {
   const tags = [...new Set([...fd.getAll('tags'), ...String(fd.get('newtag') || '').split(/[\s,，、]+/)].map(cleanTag).filter(Boolean))].slice(0, JOURNAL.tags);
   const mood = Number(fd.get('mood'));
   return { day: dayOk(dv) && dv <= tk ? dv : tk, mood: Number.isInteger(mood) && mood >= 1 && mood <= 5 ? mood : 0, tags,
-    title: str(fd.get('title'), JOURNAL.titleLen).trim(), body: str(fd.get('body'), JOURNAL.maxLen).replace(/\s+$/, '') };
+    title: str(fd.get('title'), JOURNAL.titleLen).trim(), body: str(fd.get('body'), JOURNAL.maxLen).replace(/\s+$/, ''), photos: [...jw.photos] };
 }
 const jUsedTags = skip => { const n = {}; for (const e of state.events) if (e.type === 'journal' && e !== skip) for (const t of e.tags || []) n[t] = (n[t] || 0) + 1; return Object.keys(n).sort((a, b) => n[b] - n[a]); };
 async function jOpenWriter(id, day) {
   const st = jState();
   if (st !== 'open') { goTab('journal');
     toast(st === 'none' ? '先設定日記密碼，日記會加密後才上傳。' : st === 'loading' ? '日記金鑰還在讀取，等一下再按。' : '先輸入日記密碼。'); return; }
-  const tk = todayKey(); let d = { day: dayOk(day) && day <= tk ? day : tk, mood: 0, tags: [], title: '', body: '' };
+  const tk = todayKey(); let d = { day: dayOk(day) && day <= tk ? day : tk, mood: 0, tags: [], title: '', body: '', photos: [] };
   const old = id ? state.events.find(e => e.id === id && e.type === 'journal') : null;
   if (id && !old) return;
   if (old && old.quick) { jOpenWriter(null, old.day); return; }   // 幫心情補上內容：當作寫那天的日記
-  if (old) { let v; try { v = await jDecrypt(old); } catch (err) { toast('這篇解不開，沒辦法編輯。'); return; } d = { day: old.day, mood: old.mood || 0, tags: old.tags || [], title: v.t, body: v.b }; }
-  else { const dr = jDraft(); if (dr && (dr.body || dr.title) && (!day || dr.day === day)) d = dr; const q = quickOf(d.day); if (q) d = { ...d, mood: d.mood || q.mood || 0, tags: d.tags.length ? d.tags : q.tags || [] }; }
-  jw.pick = `${d.day}|${d.mood}|${d.tags}`; jpN = 0;
+  if (old) { let v; try { v = await jDecrypt(old); } catch (err) { toast('這篇解不開，沒辦法編輯。'); return; } d = { day: old.day, mood: old.mood || 0, tags: old.tags || [], title: v.t, body: v.b, photos: photosOf(old) }; }
+  else { const dr = jDraft(); if (dr && (dr.body || dr.title || dr.photos.length) && (!day || dr.day === day)) d = dr; const q = quickOf(d.day); if (q) d = { ...d, mood: d.mood || q.mood || 0, tags: d.tags.length ? d.tags : q.tags || [] }; }
+  jw.pick = `${d.day}|${d.mood}|${d.tags}`; jpN = 0; jw.photos = [...d.photos];
   const S = compute(); jw.id = old ? old.id : null; jw.scored = new Set(S.journal.scored); if (old && S.journal.scoredBy[old.day] === old.id) jw.scored.delete(old.day);
   jw.sameDay = !old || dayKey(nowISO()) === dayKey(old.ts);
   document.querySelector('.jwv')?.remove();
@@ -4452,12 +4473,13 @@ async function jOpenWriter(id, day) {
     <input class="in jwt" name="title" maxlength="${JOURNAL.titleLen}" placeholder="標題（可以不寫）" value="${esc(d.title)}">
     <p class="jwp"><button type="button" class="mini" data-act="jprompt">💡 不知道寫什麼？給我題目</button><span id="jwq" role="status"></span></p>
     <textarea class="in jwb" name="body" maxlength="${JOURNAL.maxLen}" placeholder="今天發生了什麼？有什麼感覺？" aria-label="日記內容">${esc(d.body)}</textarea>
+    <div id="jwph" class="jwph"></div>
     <fieldset class="chips jwtags"><legend>標籤（最多 ${JOURNAL.tags} 個）</legend>${tagOpts.map(t => `<label><input type="checkbox" name="tags" value="${esc(t)}" ${d.tags.includes(t) ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}<input class="in jwnt" name="newtag" maxlength="${JOURNAL.tagLen}" placeholder="+ 新標籤" aria-label="新標籤"></fieldset>
-    ${isCouple() ? `<label class="jwshare">${sw('name="share"', !!(old && party.shared.has(old.id)))}<span>💌 分享給${esc(partner()?.name || '另一半')}<small>存檔後對方就看得到這篇的內容，之後可以收回</small></span></label>` : ''}
+    ${isCouple() ? `<label class="jwshare">${sw('name="share"', !!(old && party.shared.has(old.id)))}<span>💌 分享給${esc(partner()?.name || '另一半')}<small>存檔後對方就看得到這篇的內容${photosOn() ? '和照片' : ''}，之後可以收回</small></span></label>` : ''}
     <div class="jwf"><span class="num" id="jwc"></span><span id="jwhint"></span></div>
   </form>`;
   document.body.append(ov); document.body.classList.add('jw-open');
-  jwCount(); const b = ov.querySelector('.jwb'); b.focus(); b.setSelectionRange(b.value.length, b.value.length);
+  jwCount(); jwDrawPhotos(); const b = ov.querySelector('.jwb'); b.focus(); b.setSelectionRange(b.value.length, b.value.length);
 }
 /* ---------- 10 秒日記（build 37） ----------
    只點心情和標籤的紀錄：journal 事件多一個 quick: 1，內容是加密的空白，心情和標籤跟一般日記一樣是明文。不給分、不算「有紀錄」。
@@ -4519,8 +4541,8 @@ function jwInput() {
   clearTimeout(jDraftT); jDraftT = setTimeout(() => { const f = $('#jwform'); if (f) lsSet(JDRAFT(), JSON.stringify(jFormData(f))); }, 400);
 }
 function jwClose() {
-  const f = $('#jwform'); if (f && !jw.id) { const d = jFormData(f); if (d.body || d.title) { lsSet(JDRAFT(), JSON.stringify(d)); toast('先幫你存成草稿了（只在這台裝置）。'); } else if ((d.mood || d.tags.length) && `${d.day}|${d.mood}|${d.tags}` !== jw.pick) toast('剛剛選的心情和標籤還沒存。要存的話，再打開按「存檔」。'); }
-  clearTimeout(jDraftT); document.querySelector('.jwv')?.remove(); document.body.classList.remove('jw-open');
+  const f = $('#jwform'); if (f && !jw.id) { const d = jFormData(f); if (d.body || d.title || d.photos.length) { lsSet(JDRAFT(), JSON.stringify(d)); toast('先幫你存成草稿了（只在這台裝置）。'); } else if ((d.mood || d.tags.length) && `${d.day}|${d.mood}|${d.tags}` !== jw.pick) toast('剛剛選的心情和標籤還沒存。要存的話，再打開按「存檔」。'); }
+  clearTimeout(jDraftT); jw.photos = []; document.querySelector('.jwv')?.remove(); document.body.classList.remove('jw-open');
 }
 function jwAddTag(inp) {
   const t = cleanTag(inp.value); inp.value = ''; if (!t) return;
@@ -4530,7 +4552,8 @@ function jwAddTag(inp) {
 }
 async function jSave(f) {
   const d = jFormData(f);
-  if (!d.body && !d.title) {   // 沒寫字：只存心情和標籤
+  if (ph.busy) { toast('照片還在處理，等一下再存。'); return; }
+  if (!d.body && !d.title && !d.photos.length) {   // 沒寫字也沒照片：只存心情和標籤
     if (jw.id) { toast('內容是空的，沒有存。不要這篇的話，可以在日記分頁刪掉。'); return; }
     if (!d.mood && !d.tags.length) { toast('還沒寫內容，也還沒選心情。'); return; }
     if (writtenOn(d.day)) { toast('這天已經有日記了，要改心情請編輯那一篇。'); return; }
@@ -4544,14 +4567,15 @@ async function jSave(f) {
     const old = jw.id ? state.events.find(e => e.id === jw.id) : null, id = old ? old.id : uid('j');
     const sh = f.querySelector('[name="share"]'), wantShare = sh && isCouple() ? sh.checked : null;   // null：不是情侶隊，不動分享
     const enc = await jSeal(id, { t: d.title, b: d.body }), w = countWords(`${d.title}\n${d.body}`);
-    const extra = { ...(d.mood ? { mood: d.mood } : {}), ...(d.tags.length ? { tags: d.tags } : {}) };
+    const extra = { ...(d.mood ? { mood: d.mood } : {}), ...(d.tags.length ? { tags: d.tags } : {}), ...(d.photos.length ? { photos: d.photos } : {}) }, gone = photosOf(old).filter(p => !d.photos.includes(p));
     if (old) {   // 同一天內修改會重算字數；之後再改就只改內容，獎勵不變
-      const { mood, tags, ...rest } = old, ev = { ...rest, ...extra, enc, words: dayKey(nowISO()) === dayKey(old.ts) ? w : old.words, editedAt: nowISO() };
+      const { mood, tags, photos, ...rest } = old, ev = { ...rest, ...extra, enc, words: dayKey(nowISO()) === dayKey(old.ts) ? w : old.words, editedAt: nowISO() };
       state.events[state.events.indexOf(old)] = ev;
     } else { addEvent({ id, type: 'journal', ts: nowISO(), day: d.day, words: w, ...extra, enc }); quickDrop(d.day); }
     jc.plain.set(id, { t: d.title, b: d.body, ct: enc.ct });
     if (!old) try { localStorage.removeItem(JDRAFT()); } catch (e) { /* ignore */ }
-    const rect = $('#jwhint')?.getBoundingClientRect(); jw.id = null; document.querySelector('.jwv')?.remove(); document.body.classList.remove('jw-open');
+    if (gone.length) { phDrop(gone, 'd'); phDrop(gone, 's'); }
+    const rect = $('#jwhint')?.getBoundingClientRect(); jw.id = null; jw.photos = []; document.querySelector('.jwv')?.remove(); document.body.classList.remove('jw-open');
     commit();
     const r = compute().per[id];
     if (!old && r && r.xp > 0) { chime('tick'); haptic('tap'); flyXp(rect, `+${r.xp} XP`); toast(`日記存好了：+${r.xp} XP、+${r.coins} 代幣`); }
@@ -4560,6 +4584,219 @@ async function jSave(f) {
     else if (wantShare === false && party.shared.has(id)) cpUnshare(id, null, true);
   });
 }
+/* ---------- 日記照片（build 43，sync/party-v7.sql） ----------
+   每篇日記最多 PHOTO.max 張。事件只多一個 photos: [編號]，照片本身放在 Supabase Storage 的私人空間 goal-photos。
+   在這台裝置縮小、重新編碼（拍攝地點等資訊就不見了），再用日記金鑰加密，檔案格式 = [金鑰 id 長度][金鑰 id][iv 12][密文]，附加資料是「編號.大小」。
+   加密後的檔案先存 IndexedDB（goal-photos），連上網路由 phSync() 上傳：<我的 id>/d/<編號>.s（小圖）、.l（大圖）。大圖傳完就從裝置刪掉，要看再下載。
+   分享給另一半時另外放一份沒加密的 <我的 id>/s/<編號>.s、.l；讀得到的只有還分享著的（goal_exchange.photos，RLS 擋），收回時刪掉。
+   檔案刪除一律先排進 phDrop()，phSweep() 時再確認沒有日記在用才真的刪（日記本身 1 小時後才刪，按「復原」照片還在）。
+   解開的照片只放記憶體（ph.urls）；沒執行 party-v7.sql 時 photosOn() 是 false，加照片的按鈕不出現。 */
+const PHOTO = { max: 3, size: { s: 360, l: 1600 }, q: .82, bytes: 1.5e6, undo: 36e5, orphan: 2 * 864e5, retry: 20000 };
+const ph = { urls: new Map(), miss: new Map(), probed: false, chain: Promise.resolve(), busy: 0, zip: false, gen: 0 };
+const photoOk = p => typeof p === 'string' && /^p[0-9a-f]{24}$/.test(p);
+const photosOk = a => Array.isArray(a) && a.length > 0 && a.length <= PHOTO.max && a.every(photoOk) && new Set(a).size === a.length;
+const photosOf = x => x && photosOk(x.photos) ? x.photos : [];
+const phLogin = () => !!(cloud.session && state.owner && state.owner === myUid() && jCryptoOk());
+const PH_ON = () => `goal.photos@${state.owner}`, PH_DEL = () => `goal.photoDel@${state.owner}`;
+const photosOn = () => phLogin() && lsGet(PH_ON()) === '1';
+async function phProbe() {   // party-v7.sql 執行過了沒；開好了就記住，還沒的話每次打開 App 問一次
+  if (!phLogin() || ph.probed || photosOn()) return;
+  const own = state.owner;
+  try { if (await sbRest('rpc/goal_photos_ready', { method: 'POST', body: '{}' }) === true && state.owner === own) lsSet(PH_ON(), '1'); ph.probed = true; }
+  catch (e) { if (partyMissing(e)) ph.probed = true; }
+}
+function phIdb(mode, fn) {
+  return new Promise((ok, no) => {
+    const r = indexedDB.open('goal-photos', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('p');
+    r.onerror = () => no(r.error);
+    r.onsuccess = () => { const db = r.result, tx = db.transaction('p', mode), q = fn(tx.objectStore('p'));
+      tx.oncomplete = () => { db.close(); ok(q && q.result); }; tx.onerror = tx.onabort = () => { db.close(); no(tx.error); }; };
+  });
+}
+const phKey = (p, z) => `${state.owner}/${p}.${z}`;
+const phIdbDel = (own, p) => phIdb('readwrite', st => { st.delete(`${own}/${p}.s`); st.delete(`${own}/${p}.l`); });
+async function sbFile(path, opt = {}, retry = true) {
+  const tok = await sbToken(), r = await netFetch(`${SB.url}/storage/v1/object/${path}`, { ...opt, headers: { apikey: SB.key, Authorization: `Bearer ${tok}`, ...(opt.headers || {}) } });
+  if (r.status === 401 && retry) { cloud.session.expires_at = 0; return sbFile(path, opt, false); }
+  if (r.ok) return r;
+  const t = await r.text().catch(() => ''), e = new Error(`照片空間回應 ${r.status}：${t.slice(0, 140)}`); e.status = r.status;
+  e.dup = r.status === 409 || /"409"|Duplicate|already exists/i.test(t); e.gone = r.status === 404 || /"404"|not.?found/i.test(t); throw e;
+}
+async function phPut(path, bytes, type) {
+  try { await sbFile(`goal-photos/${path}`, { method: 'POST', headers: { 'Content-Type': type, 'x-upsert': 'false', 'cache-control': 'max-age=3600' }, body: bytes }); }
+  catch (e) { if (!e.dup) throw e; }   // 上次其實傳成功了，只是沒收到回應
+}
+async function phLoad(path) { const r = await sbFile(`goal-photos/${path}`); try { return new Uint8Array(await r.arrayBuffer()); } catch (e) { throw netErr(); } }
+const phErase = paths => sbFile('goal-photos', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: paths }) });
+async function phSeal(name, bytes) {
+  const kid = jEnc.encode(state.jkey.kid), iv = rnd(12), ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: jEnc.encode(name) }, jc.key, bytes));
+  const o = new Uint8Array(1 + kid.length + 12 + ct.length); o[0] = kid.length; o.set(kid, 1); o.set(iv, 1 + kid.length); o.set(ct, 13 + kid.length); return o;
+}
+async function phOpen(name, u8) {
+  const n = u8[0], key = await jKeyFor(jDec.decode(u8.subarray(1, 1 + n))); if (!key) throw new Error('nokey');
+  return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u8.subarray(1 + n, 13 + n), additionalData: jEnc.encode(name) }, key, u8.subarray(13 + n)));
+}
+async function phShrink(file) {   // 縮成大圖、小圖兩張 JPEG；重新畫過，原檔裡的拍攝地點、時間、機型都不會留下
+  let bmp; try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { throw new Error('這張照片打不開，換一張試試'); }
+  const out = {};
+  try {
+    for (const [z, max] of Object.entries(PHOTO.size)) {
+      const k = Math.min(1, max / Math.max(bmp.width, bmp.height)), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(bmp.width * k)); cv.height = Math.max(1, Math.round(bmp.height * k));
+      const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.imageSmoothingQuality = 'high'; x.drawImage(bmp, 0, 0, cv.width, cv.height);
+      let b; for (const q of [PHOTO.q, .6, .4]) { b = await new Promise(ok => cv.toBlob(ok, 'image/jpeg', q)); if (b && b.size <= PHOTO.bytes) break; }
+      if (!b || b.size > PHOTO.bytes) throw new Error('這張照片處理不了，換一張試試');
+      out[z] = new Uint8Array(await b.arrayBuffer());
+    }
+  } finally { bmp.close(); }
+  return out;
+}
+// 自己日記的照片：記憶體 → 這台裝置 → 雲端；回傳解開的內容
+async function phMine(p, z) {
+  const rec = await phIdb('readonly', st => st.get(phKey(p, z))).catch(() => null), own = state.owner;
+  if (rec) return phOpen(`${p}.${z}`, new Uint8Array(rec.b));
+  if (!phLogin()) throw netErr();
+  const u8 = await phLoad(`${own}/d/${p}.${z}`), pt = await phOpen(`${p}.${z}`, u8);
+  if (z === 's' && state.owner === own) phIdb('readwrite', st => st.put({ b: u8.buffer, at: Date.now(), up: 1 }, phKey(p, z))).catch(() => {});   // 小圖留著，離線也看得到
+  return pt;
+}
+async function phUrl(p, z, author) {   // author：交換日記裡分享的那一份（自己的或對方的），只放記憶體
+  const k = `${author || ''}/${p}.${z}`; if (ph.urls.has(k)) return ph.urls.get(k);
+  const gen = ph.gen, bytes = author ? await phLoad(`${author}/s/${p}.${z}`) : await phMine(p, z);
+  if (gen !== ph.gen) throw new Error('nokey');   // 等的時候日記鎖起來或換帳號了
+  if (!ph.urls.has(k)) ph.urls.set(k, URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' })));
+  ph.miss.delete(k); return ph.urls.get(k);
+}
+function phForget() { ph.gen++; for (const u of ph.urls.values()) URL.revokeObjectURL(u); ph.urls.clear(); ph.miss.clear(); }
+const phRow = (list, author) => list.length ? `<div class="phs">${list.map((p, i) => `<button type="button" class="phb" data-act="phopen" data-p="${p}" data-all="${list.join(' ')}" ${author ? `data-a="${esc(author)}"` : ''} aria-label="看第 ${i + 1} 張照片"><img alt="" data-ph="${p}"></button>`).join('')}</div>` : '';
+const phWhy = e => e.net ? '連上網路就看得到' : e.gone ? '還沒傳上來' : e.message === 'nokey' ? '這台裝置打不開' : '讀不到，等一下再試';
+function fillPhotos() {
+  document.querySelectorAll('img[data-ph]:not([src])').forEach(img => {
+    const b = img.closest('.phb'), p = img.dataset.ph, a = b.dataset.a, k = `${a || ''}/${p}.s`, miss = ph.miss.get(k), show = t => { b.dataset.why = t; };
+    if (ph.urls.has(k)) { img.src = ph.urls.get(k); delete b.dataset.why; return; }
+    if (miss && Date.now() - miss.at < PHOTO.retry) { show(miss.why); return; }
+    phUrl(p, 's', a).then(u => { img.src = u; delete b.dataset.why; }).catch(e => { const why = phWhy(e); ph.miss.set(k, { at: Date.now(), why }); show(why); });
+  });
+}
+function phView(btn) {
+  const list = btn.dataset.all.split(' ').filter(photoOk), a = btn.dataset.a; let i = Math.max(0, list.indexOf(btn.dataset.p));
+  document.querySelector('.phv')?.remove();
+  const ov = document.createElement('div'); ov.className = 'imgview phv'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', '照片');
+  ov.innerHTML = `<div class="iv"><img alt=""><p role="status"></p><div class="btns">${list.length > 1 ? '<button class="btn btn-ghost" data-go="-1" aria-label="上一張">‹</button><button class="btn btn-ghost" data-go="1" aria-label="下一張">›</button>' : ''}<button class="btn btn-ghost" data-close>關閉</button></div></div>`;
+  const img = ov.querySelector('img'), st = ov.querySelector('p');
+  const go = async d => {
+    i = (i + d + list.length) % list.length; const n = i, now = () => ov.isConnected && n === i, no = list.length > 1 ? `第 ${i + 1} 張，共 ${list.length} 張` : '';
+    img.alt = `第 ${i + 1} 張照片`; img.removeAttribute('src'); st.textContent = '讀取中…'; let small = false;
+    try { const s = await phUrl(list[n], 's', a); if (now()) { img.src = s; small = true; } } catch (e) { /* 大圖那邊會說原因 */ }
+    try { const l = await phUrl(list[n], 'l', a); if (now()) { img.src = l; st.textContent = no; } }
+    catch (e) { if (now()) st.textContent = small ? `先看小圖，大圖${phWhy(e)}` : phWhy(e); }
+  };
+  ov.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) go(Number(g.dataset.go)); else if (e.target === ov || e.target.closest('[data-close]')) ov.remove(); });
+  ov.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); ov.remove(); } else if (list.length > 1 && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) go(e.key === 'ArrowLeft' ? -1 : 1); });
+  document.body.append(ov); ov.querySelector('[data-close]').focus(); go(0);
+}
+/* 寫日記畫面的照片列 */
+function jwPhotos() {
+  const n = jw.photos.length, one = (p, i) => `<span class="phw"><button type="button" class="phb" data-act="phopen" data-p="${p}" data-all="${jw.photos.join(' ')}" aria-label="看第 ${i + 1} 張照片"><img alt="" data-ph="${p}"></button><button type="button" class="btn-x phx" data-act="phdel" data-p="${p}" aria-label="拿掉第 ${i + 1} 張照片" title="拿掉">×</button></span>`;
+  const add = photosOn() && n < PHOTO.max ? `<label class="btn btn-ghost btn-sm phadd">${ph.busy ? '處理中…' : '📷 加照片'}<input type="file" id="phfile" accept="image/*" multiple ${ph.busy ? 'disabled' : ''}></label><small class="dim">最多 ${PHOTO.max} 張，加密後才上傳</small>` : '';
+  return (n ? `<div class="phs">${jw.photos.map(one).join('')}</div>` : '') + add;
+}
+function jwDrawPhotos() { const b = $('#jwph'); if (b) { b.innerHTML = jwPhotos(); fillPhotos(); } }
+async function phAdd(files) {
+  const f = $('#jwform'), kid = state.jkey?.kid, own = state.owner; if (!f || ph.busy) return;
+  if (jState() !== 'open' || !photosOn()) { toast('日記還沒打開，照片沒有加進去。'); return; }
+  const room = PHOTO.max - jw.photos.length, list = [...files]; if (list.length > room) toast(`一篇最多 ${PHOTO.max} 張，先放前 ${room} 張。`);
+  ph.busy++; jwDrawPhotos(); navigator.storage?.persist?.().catch(() => {});   // 還沒上傳前只有這台有，請瀏覽器不要清掉
+  try {
+    for (const file of list.slice(0, room)) {
+      const im = await phShrink(file), p = 'p' + [...rnd(12)].map(b => b.toString(16).padStart(2, '0')).join('');
+      if (state.owner !== own || state.jkey?.kid !== kid || !jc.key) throw new Error('日記鎖起來了');
+      const sealed = { s: await phSeal(`${p}.s`, im.s), l: await phSeal(`${p}.l`, im.l) }, at = Date.now();
+      await phIdb('readwrite', st => { for (const z of ['s', 'l']) st.put({ b: sealed[z].buffer, at, up: 0 }, `${own}/${p}.${z}`); });
+      if ($('#jwform') !== f) return;   // 等的時候關掉了：沒有日記在用，之後會清掉
+      jw.photos.push(p); jwInput(); jwDrawPhotos();
+    }
+  } catch (e) { toast(`照片沒有加進去：${esc(e && e.name === 'QuotaExceededError' ? '這台裝置的空間滿了' : e && e.message || e)}`); }
+  finally { ph.busy--; jwDrawPhotos(); }
+}
+/* 上傳、刪除。一次只做一件，才不會同時傳又同時刪 */
+const phLock = fn => { const r = ph.chain.then(fn); ph.chain = r.catch(() => {}); return r; };
+const phDelList = () => { try { const a = JSON.parse(lsGet(PH_DEL()) || '[]'); return Array.isArray(a) ? a.filter(x => x && photoOk(x.p) && (x.w === 'd' || x.w === 's') && Number.isFinite(x.at)) : []; } catch (e) { return []; } };
+function phDrop(list, w, wait = 0) {   // w：d = 日記的（加密）、s = 分享的那一份
+  if (!list.length || !state.owner) return; const at = Date.now() + wait;
+  lsSet(PH_DEL(), JSON.stringify([...phDelList().filter(x => !(x.w === w && list.includes(x.p))), ...list.map(p => ({ p, w, at }))]));
+}
+const phUsed = () => { const s = new Set(jw.photos); for (const e of state.events) if (e.type === 'journal') for (const p of photosOf(e)) s.add(p); for (const p of jDraft()?.photos || []) s.add(p); return s; };
+const phShared = () => { const s = new Set(); for (const e of state.events) if (e.type === 'journal' && party.shared.has(e.id)) for (const p of photosOf(e)) s.add(p); return s; };
+const phSweep = () => phLock(async () => {
+  const own = state.owner, me = myUid(); if (!phLogin() || !navigator.onLine) return;
+  for (const x of phDelList()) {
+    if (x.at > Date.now()) continue; if (state.owner !== own) return;
+    if (!(x.w === 'd' ? phUsed() : phShared()).has(x.p)) {
+      await phErase([`${me}/${x.w}/${x.p}.s`, `${me}/${x.w}/${x.p}.l`]);
+      if (x.w === 'd') await phIdbDel(own, x.p).catch(() => {});
+    }
+    if (state.owner !== own) return;
+    lsSet(PH_DEL(), JSON.stringify(phDelList().filter(y => !(y.p === x.p && y.w === x.w && y.at === x.at))));
+  }
+});
+const phSend = () => phLock(async () => {
+  const own = state.owner, me = myUid(); if (!photosOn() || !navigator.onLine) return;
+  const keys = (await phIdb('readonly', st => st.getAllKeys())).filter(k => String(k).startsWith(own + '/')), saved = new Set(); let sent = 0;
+  for (const e of state.events) if (e.type === 'journal') for (const p of photosOf(e)) saved.add(p);
+  for (const k of keys) {
+    const name = k.slice(own.length + 1), p = name.split('.')[0], rec = await phIdb('readonly', st => st.get(k)); if (!rec || !photoOk(p)) continue;
+    if (state.owner !== own || myUid() !== me) return;
+    if (!saved.has(p)) { if (!phUsed().has(p) && !phDelList().some(x => x.p === p) && Date.now() - rec.at > PHOTO.orphan) await phIdb('readwrite', st => st.delete(k)); continue; }   // 選了照片但沒存的日記
+    if (rec.up) continue;
+    await phPut(`${me}/d/${name}`, rec.b, 'application/octet-stream'); sent++;
+    await phIdb('readwrite', st => name.endsWith('.l') ? st.delete(k) : st.put({ ...rec, up: 1 }, k));
+  }
+  if (sent) ph.miss.clear();
+});
+async function phSync() { try { await phSend(); await phSweep(); } catch (e) { if (!e.net) console.warn('photos', e); } }
+const phWaiting = async () => { const own = state.owner + '/'; let n = 0; const ks = await phIdb('readonly', st => st.getAllKeys()); for (const k of ks) if (k.startsWith(own) && k.endsWith('.l') && phUsed().has(k.slice(own.length).split('.')[0])) n++; return n; };
+// 分享：把解開的照片另外放一份到 s/；有一張拿不到就整篇先不分享，才不會少了照片又沒人發現
+const phShare = list => phLock(async () => {
+  const me = myUid();
+  for (const p of list) for (const z of ['s', 'l']) {
+    let b; try { b = await phMine(p, z); } catch (e) { throw e.net ? e : new Error(e.gone ? '照片還沒從另一台裝置傳上來，等一下再分享' : '照片打不開，沒辦法分享'); }
+    await phPut(`${me}/s/${p}.${z}`, b, 'image/jpeg');
+  }
+});
+/* 下載全部照片：不壓縮的 ZIP */
+const CRC = Uint32Array.from({ length: 256 }, (_, n) => { for (let i = 0; i < 8; i++) n = n & 1 ? 0xedb88320 ^ n >>> 1 : n >>> 1; return n >>> 0; });
+const crc32 = u8 => { let c = -1; for (const b of u8) c = CRC[(c ^ b) & 255] ^ c >>> 8; return (c ^ -1) >>> 0; };
+function zipFiles(files) {   // [{ name（英數）, u8 }]
+  const parts = [], dir = []; let at = 0;
+  const head = (sig, n, extra) => { const d = new DataView(new ArrayBuffer(n)); d.setUint32(0, sig, true); extra(d); return new Uint8Array(d.buffer); };
+  for (const { name, u8 } of files) {
+    const nm = jEnc.encode(name), crc = crc32(u8), body = (d, o) => { d.setUint16(o, 20, true); d.setUint16(o + 8, 0x21, true); d.setUint32(o + 10, crc, true); d.setUint32(o + 14, u8.length, true); d.setUint32(o + 18, u8.length, true); d.setUint16(o + 22, nm.length, true); };
+    parts.push(head(0x04034b50, 30, d => body(d, 4)), nm, u8);
+    const off = at; dir.push(head(0x02014b50, 46, d => { d.setUint16(4, 20, true); body(d, 6); d.setUint32(42, off, true); }), nm); at += 30 + nm.length + u8.length;
+  }
+  const size = dir.reduce((a, x) => a + x.length, 0);
+  return new Blob([...parts, ...dir, head(0x06054b50, 22, d => { d.setUint16(8, files.length, true); d.setUint16(10, files.length, true); d.setUint32(12, size, true); d.setUint32(16, at, true); })], { type: 'application/zip' });
+}
+async function phZip(btn) {
+  if (ph.zip) return; ph.zip = true; const label = btn.textContent, files = []; let miss = 0, all = 0;
+  const es = journals().filter(e => photosOf(e).length).reverse(), seen = {}, total = es.reduce((a, e) => a + photosOf(e).length, 0); btn.disabled = true;
+  try {
+    for (const e of es) for (const p of photosOf(e)) {
+      if (btn.isConnected) btn.textContent = `下載中 ${++all} / ${total}`;
+      const n = seen[e.day] = (seen[e.day] || 0) + 1; let u8 = null;
+      try { u8 = await phMine(p, 'l'); } catch (err) { if (err.net) throw err; miss++; }
+      if (u8) files.push({ name: `${e.day}_${n}.jpg`, u8 });
+    }
+    if (!files.length) { toast('沒有可以下載的照片。'); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(zipFiles(files)); a.download = `goal-photos-${todayKey()}.zip`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    toast(`${files.length} 張照片打包好了${miss ? `，另外 ${miss} 張拿不到` : ''}。這個檔案沒有加密，請自己收好。`);
+  } catch (err) { toast(`沒有下載完：${esc(err && err.message || err)}`); }
+  finally { ph.zip = false; if (btn.isConnected) { btn.disabled = false; btn.textContent = label; } }
+}
+const phPanel = () => { const n = state.events.reduce((a, e) => a + (e.type === 'journal' ? photosOf(e).length : 0), 0);
+  return n ? `<div class="jform"><b>照片</b><span class="hint">日記裡有 ${fmt(n)} 張照片。「匯出備份」不包含照片，要留一份請從這裡下載。${IS_NATIVE ? '請用電腦的瀏覽器打開 Goal 來下載。' : ''}</span>${IS_NATIVE ? '' : '<div class="btns"><button type="button" class="btn btn-ghost" data-act="phzip">下載全部照片</button></div>'}</div>` : ''; };
+
 /* ---------- 「今天」頁最上面：記生活（日記、影劇、記帳各一格，點了就開始寫） ---------- */
 function lifePanel(S, tk) {
   const js = state.events.filter(e => e.type === 'journal' && !e.quick), jt = js.filter(e => e.day === tk), y = addDays(tk, -1);
@@ -4615,7 +4852,7 @@ function dayCard(k, d, S, label) {
   const cats = [...new Set(d.expense.filter(e => e.cat).map(e => e.cat))];
   return `<article class="tld"><div class="tlday" ${mood ? `style="--mc:var(--m${mood})"` : ''}><b class="num">${n}</b><small>${WEEK[new Date(y, m - 1, n).getDay()]}</small>${mood ? `<span role="img" aria-label="心情${MOODS[mood][1]}">${MOODS[mood][0]}</span>` : ''}</div>
     <div class="tlc"><div class="tlh"><b>${label ? `${label}・` : ''}${dayLabel(k)}${y !== Number(todayKey().slice(0, 4)) ? `（${y}）` : ''}</b>${xp ? `<span class="dim num">+${fmt(xp)} XP</span>` : ''}</div>
-    ${d.journal.filter(e => !e.quick).map(e => { const c = jCached(e); return open ? `<div class="jent tlj${c ? '' : ' enc'}" data-jid="${esc(e.id)}" ${c ? 'data-filled="1"' : ''}><h3 class="jt">${c ? esc(c.t) : ''}</h3><p class="jb">${c ? esc(c.b) : '解密中…'}</p></div>` : ''; }).join('')}
+    ${d.journal.filter(e => !e.quick).map(e => { const c = jCached(e); return open ? `<div class="jent tlj${c ? '' : ' enc'}" data-jid="${esc(e.id)}" ${c ? 'data-filled="1"' : ''}><h3 class="jt">${c ? esc(c.t) : ''}</h3><p class="jb">${c ? esc(c.b) : '解密中…'}</p>${phRow(photosOf(e))}</div>` : ''; }).join('')}
     ${d.journal.some(e => !e.quick) ? `<button class="tlr" data-act="tlj" data-day="${k}">📔 ${open ? '看這天的日記' : `日記 ${fmt(d.journal.reduce((a, e) => a + (e.words || 0), 0))} 字，輸入日記密碼就看得到`} ›</button>` : ''}
     ${d.watch.map(e => `<div class="tlw">${posterHTML(e.poster, e.media)}<div><b>${esc(e.title)}</b>${esc(watchPart(e))} ${e.with ? '🛋️' : ''}<div>${starsHTML(e.rating)}</div>${e.review ? `<p>${esc(e.review)}</p>` : ''}</div></div>`).join('')}
     ${d.expense.length ? `<button class="tlr" data-act="tle" data-day="${k}">${cats.length ? `💰 花了 <b class="num">NT$${fmt(sum)}</b> <span aria-hidden="true">${cats.map(c => ECATS[c][0]).join('')}</span> ›` : '🍃 沒花錢'}</button>` : ''}
@@ -4671,7 +4908,7 @@ function coupleCard(k, d, label) {
   return `<article class="tld"><div class="tlday"><b class="num">${n}</b><small>${WEEK[new Date(y, m - 1, n).getDay()]}</small>${mood(me)}${mood(p.uid)}</div>
     <div class="tlc"><div class="tlh"><b>${label ? `${label}・` : ''}${dayLabel(k)}${y !== Number(todayKey().slice(0, 4)) ? `（${y}）` : ''}</b></div>
     ${d.badges.map(t => `<p class="tlann">💞 ${t}</p>`).join('')}
-    ${d.journal.map(x => { const c = party.replies.filter(r => r.entry === x.id).length; return `<div class="jent tlx${x.author === me ? ' mine' : ''}"><div class="jh"><b>${who(x.author)}的日記</b>${x.mood ? `<span title="${MOODS[x.mood][1]}">${MOODS[x.mood][0]}</span>` : ''}</div>${x.title ? `<h3 class="jt">${esc(x.title)}</h3>` : ''}<p class="jb">${esc(x.body)}</p>
+    ${d.journal.map(x => { const c = party.replies.filter(r => r.entry === x.id).length; return `<div class="jent tlx${x.author === me ? ' mine' : ''}"><div class="jh"><b>${who(x.author)}的日記</b>${x.mood ? `<span title="${MOODS[x.mood][1]}">${MOODS[x.mood][0]}</span>` : ''}</div>${x.title ? `<h3 class="jt">${esc(x.title)}</h3>` : ''}<p class="jb">${esc(x.body)}</p>${phRow(x.photos, x.author)}
       <button class="tlr" data-act="cpone" data-id="${esc(x.id)}">💬 ${c ? `${c} 則回覆` : '看全文和回覆'} ›</button></div>`; }).join('')}
     ${d.qa ? `<div class="tlqa"><p class="cpqt">❓ ${esc(QUESTIONS[d.qa.mine.qid] || '每日一問')}</p><ul class="cpans"><li><b>你</b><span>${esc(d.qa.mine.body)}</span></li><li><b>${pn}</b><span>${esc(d.qa.theirs.body)}</span></li></ul></div>` : ''}
     ${d.watch.map(w => `<div class="tlw">${posterHTML(w.t.poster, w.t.media)}<div><b>${esc(w.t.title)}</b>${w.t.media === 'tv' && w.t.season ? ` ${seasonName(w.t.season)}` : ''} 🛋️<div class="wsides">${side('你', w.mine)}${side(pn, w.theirs)}</div></div></div>`).join('')}</div></article>`;
@@ -4784,7 +5021,7 @@ async function srRun() {
 function srDay(btn) {   // 點一筆：在下面展開那天的卡片
   const row = btn.parentElement, old = row.querySelector('.tld'); btn.setAttribute('aria-expanded', old ? 'false' : 'true');
   if (old) { old.remove(); return; }
-  const k = btn.dataset.day; row.insertAdjacentHTML('beforeend', dayCard(k, lifeIndex()[k] || lifeBlank(), compute())); fillJournal();
+  const k = btn.dataset.day; row.insertAdjacentHTML('beforeend', dayCard(k, lifeIndex()[k] || lifeBlank(), compute())); fillJournal(); fillPhotos();
 }
 const monthsAgo = k => { const [y, m] = todayKey().split('-').map(Number), [a, b] = k.split('-').map(Number); return Math.max(0, (y - a) * 12 + m - b); };
 /* ---------- 「生活 → 日記」 ---------- */
@@ -4832,7 +5069,7 @@ function jEntryHTML(e, S) {
       ${(e.tags || []).length ? `<span class="jtags">${e.tags.map(t => `#${esc(t)}`).join(' ')}</span>` : ''}
       <span class="jact">${isCouple() ? (party.shared.has(e.id) ? `<span class="xshared" title="另一半看得到這篇">💌 已分享</span><button class="mini" data-act="cpunshare" data-id="${esc(e.id)}">收回</button>`
         : `<button class="mini" data-act="cpshare" data-id="${esc(e.id)}" title="分享給${esc(partner()?.name || '另一半')}">💌 分享</button>`) : ''}<button class="mini" data-act="jedit" data-id="${esc(e.id)}">編輯</button><button class="btn-x" data-act="del" data-id="${esc(e.id)}" aria-label="刪除這篇日記" title="刪除">×</button></span></div>
-    <h3 class="jt">${c ? esc(c.t) : ''}</h3><p class="jb">${c ? esc(c.b) : '解密中…'}</p>
+    <h3 class="jt">${c ? esc(c.t) : ''}</h3><p class="jb">${c ? esc(c.b) : '解密中…'}</p>${phRow(photosOf(e))}
     <button class="mini jmore" data-act="jmore">展開</button></article>`;
 }
 function viewJournal(S) {
@@ -4862,13 +5099,14 @@ function viewJournalMine(S) {
     <section class="panel"><h2>${jf.day ? esc(dayLabel(jf.day)) : jf.tag ? `#${esc(jf.tag)}` : '全部'}${jf.day || jf.tag ? ' <button class="mini" data-act="jclear">看全部</button>' : ''}</h2>
       ${list.length ? list.slice(0, jf.more).map(e => jEntryHTML(e, S)).join('') : `<p class="empty">${all.length ? '沒有符合的日記。' : '還沒有日記。寫下今天的一件小事就好。'}</p>`}
       ${list.length > jf.more ? '<div class="btns" style="margin-top:12px"><button class="btn btn-ghost" data-act="jmorelist">顯示更多</button></div>' : ''}</section></div>
-    <section class="panel"><details class="jforgot"><summary>日記密碼</summary>
+    <section class="panel"><details class="jforgot"><summary>日記密碼${all.some(e => photosOf(e).length) ? '和照片' : ''}</summary>
       <form id="jchange" class="jform"><b>改密碼</b><label class="field">目前的密碼<input class="in" type="password" name="old" autocomplete="current-password" required></label>
         <label class="field">新密碼<input class="in" type="password" name="p1" minlength="6" autocomplete="new-password" required></label>
         <label class="field">再輸入一次<input class="in" type="password" name="p2" minlength="6" autocomplete="new-password" required></label>
         <div class="btns"><button class="btn btn-brass" type="submit">改密碼</button></div></form>
       <form id="jnewcode" class="jform"><b>產生新的備用碼</b><span class="hint">舊的備用碼會失效。</span><label class="field">目前的密碼<input class="in" type="password" name="p" autocomplete="current-password" required></label>
         <div class="btns"><button class="btn btn-ghost" type="submit">產生</button></div></form>
+      ${phPanel()}
       <div class="btns" style="margin-top:14px"><button class="btn btn-ghost" data-act="jlock">在這台裝置上鎖起來</button></div>
     </details></section>`;
 }
@@ -5571,7 +5809,7 @@ async function runSync(force) {
   }
   try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
   if (changed) { scheduleFileSave(); checkUnlocks(); render(QUIET); } else renderCloud();
-  if (cloud.status === 'ok') syncParty();   // 隊伍失敗不影響同步狀態
+  if (cloud.status === 'ok') { await phProbe(); syncParty().then(phSync); }   // 隊伍、照片失敗不影響同步狀態
 }
 /* ---------- 本機紀錄屬於哪個帳號 ----------
    瀏覽器裡的紀錄（goal.v1）綁定一個帳號（state.owner）。換另一個帳號登入時，
@@ -5715,7 +5953,7 @@ const partyApi = {   // 測試時可以在 Console 換成假資料：window.__go
   createKind: (name, dn, kind) => sbRest('rpc/goal_create_party_kind', { method: 'POST', body: JSON.stringify({ p_name: name, p_display_name: dn, p_kind: kind }) }),
   setKind: kind => sbRest('rpc/goal_set_party_kind', { method: 'POST', body: JSON.stringify({ p_kind: kind }) }),
   setSince: day => sbRest('rpc/goal_set_party_since', { method: 'POST', body: JSON.stringify({ p_since: day || null }) }),
-  pullExchange: (n = COUPLE.pull) => sbRest(`goal_exchange?select=id,author,entry_id,day,mood,title,body,created_at,updated_at&order=created_at.desc&limit=${n}`),
+  pullExchange: (n = COUPLE.pull) => sbRest(`goal_exchange?select=id,author,entry_id,day,mood,title,body,${photosOn() ? 'photos,' : ''}created_at,updated_at&order=created_at.desc&limit=${n}`),
   myShared: me => sbRest(`goal_exchange?select=entry_id&author=eq.${me}&limit=5000`),
   share: row => sbRest('goal_exchange?on_conflict=author,entry_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(row) }),
   unshare: (me, entry) => sbRest(`goal_exchange?author=eq.${me}&entry_id=eq.${encodeURIComponent(entry)}`, { method: 'DELETE' }),
@@ -5756,7 +5994,7 @@ const validPartyDay = d => d && typeof d === 'object' && uuidOk(d.user_id) && da
 const validPartyKind = k => k && typeof k === 'object' ? { kind: k.kind === 'couple' ? 'couple' : 'friends', since: dayOk(k.since) ? k.since : null } : null;
 const validExchange = x => x && typeof x === 'object' && uuidOk(x.id) && uuidOk(x.author) && typeof x.entry_id === 'string' && x.entry_id.length <= 60 && safeKey(x.entry_id) === x.entry_id
   && dayOk(x.day) && isoOk(x.created_at) && cut(x.body, JOURNAL.maxLen)
-  ? { id: x.id.toLowerCase(), author: x.author, entry: x.entry_id, day: x.day, mood: moodOk(x.mood) ? x.mood : 0, title: cut(x.title, JOURNAL.titleLen), body: cut(x.body, JOURNAL.maxLen),
+  ? { id: x.id.toLowerCase(), author: x.author, entry: x.entry_id, day: x.day, mood: moodOk(x.mood) ? x.mood : 0, title: cut(x.title, JOURNAL.titleLen), body: cut(x.body, JOURNAL.maxLen), photos: photosOf(x),
       at: x.created_at, upd: isoOk(x.updated_at) ? x.updated_at : x.created_at } : null;
 const validReply = r => r && typeof r === 'object' && uuidOk(r.id) && uuidOk(r.entry) && uuidOk(r.author) && isoOk(r.created_at) && (cut(r.body, COUPLE.reply) || COUPLE.emojis.includes(r.emoji))
   ? { id: r.id.toLowerCase(), entry: r.entry.toLowerCase(), author: r.author, body: cut(r.body, COUPLE.reply), emoji: COUPLE.emojis.includes(r.emoji) ? r.emoji : '', at: r.created_at } : null;
@@ -5819,7 +6057,7 @@ function loadParty() {
   if (!o || !myUid() || o.owner !== myUid()) return;
   applyParty(o.raw); if (o.status === 'in' || o.status === 'none' || o.status === 'nosetup') party.status = party.info ? 'in' : o.status;
 }
-function resetParty() { applyParty(null); clearInterval(partyUI.poll); clearInterval(group.poll); group.poll = null; group.form = false; Object.assign(partyUI, { pick: null, rejectFor: '', chatOpen: false, draft: '' }); party.status = 'off'; party.error = ''; party.pushed = ''; try { localStorage.removeItem(PARTY_LS); } catch (e) { /* ignore */ } }
+function resetParty() { phForget(); ph.probed = false; applyParty(null); clearInterval(partyUI.poll); clearInterval(group.poll); group.poll = null; group.form = false; Object.assign(partyUI, { pick: null, rejectFor: '', chatOpen: false, draft: '' }); party.status = 'off'; party.error = ''; party.pushed = ''; try { localStorage.removeItem(PARTY_LS); } catch (e) { /* ignore */ } }
 // 自己最近 8 天的摘要；保護卡補上的日子 d.any 是 false，隊友不會誤以為有紀錄
 // v4：資料表有 mood 欄位（party-v4.sql）；moodOn：情侶隊而且設定裡沒關掉，才上傳每天的心情（那天最後一篇有選心情的日記）
 function partyDayRows(S, v4 = false, moodOn = false) {
@@ -6634,6 +6872,9 @@ document.addEventListener('click', e => {
   else if (act === 'qmopen') { jf.view = 'mine'; goTab('journal'); }
   else if (act === 'jprompt') jPrompt();
   else if (act === 'jclose') jwClose();
+  else if (act === 'phopen') phView(t);
+  else if (act === 'phdel') { jw.photos = jw.photos.filter(p => p !== t.dataset.p); jwInput(); jwDrawPhotos(); }
+  else if (act === 'phzip') phZip(t);
   else if (act === 'jday') { jf.day = jf.day === t.dataset.day ? '' : t.dataset.day; jf.more = 20; render(); }
   else if (act === 'jtag') { jf.tag = jf.tag === t.dataset.tag ? '' : t.dataset.tag; jf.more = 20; render(); }
   else if (act === 'jclear') { jf.day = ''; jf.tag = ''; render(); }
@@ -6741,7 +6982,7 @@ document.addEventListener('click', e => {
   else if (act === 'partyleave') {
     if (Date.now() - party.leaveArm >= 4000) { party.leaveArm = Date.now(); render(); toast(`退出後會失去本週的共同 Boss 進度${isCouple() ? '，分享給另一半的交換日記和每日一問的答案也會收回' : ''}${canSplit() ? `，你記的共同花費會從「我們的帳」刪掉${party.bal ? `（現在${moneyBalText(party.bal, esc(partner().name))} NT$${fmt(Math.abs(party.bal))}，建議先結清）` : ''}` : ''}。4 秒內再按一次就退出。`); setTimeout(() => { if (tab === 'settings') render(); }, 4100); return; }
     party.leaveArm = 0;
-    partyAction(async () => { await partyApi.leave(myUid()); applyParty(null); party.status = 'none'; saveParty(); }, '已退出隊伍');
+    partyAction(async () => { const pics = [...phShared()]; await partyApi.leave(myUid()); phDrop(pics, 's'); setTimeout(phSync, 0); applyParty(null); party.status = 'none'; saveParty(); }, '已退出隊伍');
   }
   else if (act === 'cform') { contractForm = true; render(); const f = $('#cform'); if (f) f.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' }); }
   else if (act === 'cskip') { contractForm = false; lsSet(CONTRACT_SKIP, todayKey()); render(); }
@@ -6852,6 +7093,7 @@ document.addEventListener('submit', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
+  if (t.id === 'phfile') { if (t.files.length) phAdd(t.files); return; }
   if (t.id === 'importfile' && t.files[0]) {
     t.files[0].text().then(txt => {
       try { const data = extractJSON(txt);

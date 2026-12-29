@@ -41,6 +41,7 @@
 
 - **記帳（build 27）**：獎勵只看「那天有沒有記」、跟金額無關（記「沒花錢」也給），不要改成跟金額掛勾。數字在 `expenseStats()`（`S.expense`），每月預算是 `settings.budget`（`validSettings()` 檢查），進度在 `budgetInfo()`。金額和備註不能放進 `partyDayRows()` 或可以分享的回顧圖。記帳畫面借用 `wwShell()`，分類按鈕本身是 submit（`spSave(f, e.submitter)`），表單第一顆是看不見的 submit，擋掉按 Enter 亂存。「今天」頁最上面的 `lifePanel()` 是日記、影劇、記帳的入口。
 
+- **日記照片（build 43）**：`journal` 事件多了 `photos: [編號]`（最多 3 個，`photosOk()`、`photosOf()`），照片在 Supabase Storage `goal-photos`（`sync/party-v7.sql`；沒執行時 `photosOn()` 是 false、不能加照片，已經有的照樣顯示）。`<id>/d/` 是用日記金鑰加密的，`<id>/s/` 是分享用的明文，只有 `phShare()` 能寫。刪照片一律用 `phDrop()` 排隊，不要直接刪（要能復原）。畫面用 `phRow()` 產生、`fillPhotos()` 補圖，不要把 `blob:` 網址寫進 HTML 字串。只放照片沒寫字也算一篇日記（不給分）。編輯日記的程式要保留或明確換掉 `photos`。
 - **情侶一起記帳（build 41）**：`expense` 事件多了 `split`（`{ party, with, by, total, owed, at }`，`splitOk()`），`amount` 是自己分攤的那一份、可以是 0，所以判斷「沒花錢」一律看有沒有 `cat`，不要看 `amount`。有 `split` 的由 `moneyPush()` 複製到 `goal_shared_expenses`（`sync/party-v6.sql`，`party.v6`，沒執行時 `canSplit()` 是 false、整個隱藏）；傳過哪些記在 localStorage `goal.moneySent@<帳號>`，只有 `state.deleted` 裡有的才能當成刪掉。餘額只用雲端的 `goal_shared_balance()`，不另外存。對方的明細 `party.money` 只放記憶體、經過 `validMoney()`；`src` = 從對方那筆「記進我的帳」。不進 `partyDayRows()` 和共同時間軸。
 
 - **生活時間軸（build 28）**：`viewLife()`，`lifeIndex()` 每次從 `state.events` 整理成一天一筆（不另外存），`dayCard()` 畫一張卡，`memories()` 找以前的今天（有日記、影劇或徽章才算，月底沒有同一天就跳過）。日記內容用 `.jent[data-jid]` 交給 `fillJournal()` 解密。新增生活類事件時要加進 `lifeIndex()` 和 `dayCard()`。
@@ -82,6 +83,7 @@
 - 測情侶的每週回顧：`node sync/test/couple-week-test.mjs`。
 - 測簡單模式：`node sync/test/simple-test.mjs`。
 - 測 10 秒日記：`node sync/test/quick-diary-test.mjs`。
+- 測日記照片：`node sync/test/photo-test.mjs`（兩個帳號、假的 Storage，約 1 分鐘）；權限 `bash sync/test/run-party-v7-test.sh`。
 - 測搜尋：`node sync/test/search-test.mjs`。
 - 測任務獎勵不會回頭變少：`node sync/test/quest-test.mjs`。
 - 測第一次使用的引導（新的人、舊使用者、新裝置登入）：`node sync/test/intro-test.mjs`。

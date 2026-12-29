@@ -128,6 +128,14 @@
 - Health Connect 只申請讀取（步數、運動、睡眠），只在打開 App 時讀，不申請背景讀取；轉成的事件只存「達標了」與時長，不存原始健康資料。
 - 新增的 receiver、activity、service 都是 `exported="false"`（Health Connect 要求的權限說明 alias 除外，它只能由系統以 `START_VIEW_PERMISSION_USAGE` 權限開啟，打開的是 App 首頁）。
 
+## 日記照片（2026-12-29，build 43，`sync/party-v7.sql`）
+- 私人 bucket `goal-photos`（單檔 2 MB，只收加密檔和 JPEG）。每個人只能寫自己的資料夾、檔名格式固定、沒有覆蓋的權限；沒登入的人什麼都讀不到。
+- 日記的照片（`<id>/d/`）上傳前用日記金鑰加密（AES-GCM，附加資料是照片編號和大小，檔案不能互換），手機的 IndexedDB 裡存的也是密文。照片會重新編碼，拍攝地點、時間、機型不會留下。
+- 分享的那一份（`<id>/s/`）**沒有加密**，專案擁有者在後台看得到。另一半讀不讀得到只看 `goal_exchange.photos`：收回、編輯拿掉、離開隊伍時馬上讀不到，檔案由網頁接著刪；網頁沒刪成功時檔案會留著，但只有自己讀得到。
+- 對方的照片只放記憶體，一律當成 `image/jpeg` 的 `blob:` 顯示（CSP `img-src` 多了 `blob:`）。照片編號經過 `photosOk()`。
+- 照片張數、篇數以明文存在事件裡。雲端沒有限制每個人的總用量，能登入這個專案的帳號都可以用掉免費方案的 1 GB。
+- 已在本機 PostgreSQL 16 用模擬的 `storage` schema 實測（`sync/test/run-party-v7-test.sh`）；還沒在真的 Supabase Storage 上測過。
+
 ## 日記加密（2026-11-25，build 22）
 - 日記的標題和內文在裝置上加密後才存進 `state.events`、同步到 `goal_events`：Web Crypto 的 AES-GCM（256 位元、每篇隨機 12 bytes IV、事件 id 當附加資料，密文不能搬到別筆事件）。明文只有日期、心情、標籤、字數（`compute()` 算分用）。
 - 日記金鑰是隨機產生的；用日記密碼（PBKDF2-SHA256 60 萬次）和 12 字備用碼（約 60 bits）各包一份放在 `state.jkey`，跟著 `goal_meta` 同步。改密碼只重包，不用重新加密日記。這台裝置把**不能匯出**的金鑰存進 IndexedDB，換帳號用不同的位置（`<帳號 id>:<kid>`）。
