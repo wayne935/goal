@@ -41,6 +41,8 @@
 
 - **記帳（build 27）**：獎勵只看「那天有沒有記」、跟金額無關（記「沒花錢」也給），不要改成跟金額掛勾。數字在 `expenseStats()`（`S.expense`），每月預算是 `settings.budget`（`validSettings()` 檢查），進度在 `budgetInfo()`。金額和備註不能放進 `partyDayRows()` 或可以分享的回顧圖。記帳畫面借用 `wwShell()`，分類按鈕本身是 submit（`spSave(f, e.submitter)`），表單第一顆是看不見的 submit，擋掉按 Enter 亂存。「今天」頁最上面的 `lifePanel()` 是日記、影劇、記帳的入口。
 
+- **情侶一起記帳（build 41）**：`expense` 事件多了 `split`（`{ party, with, by, total, owed, at }`，`splitOk()`），`amount` 是自己分攤的那一份、可以是 0，所以判斷「沒花錢」一律看有沒有 `cat`，不要看 `amount`。有 `split` 的由 `moneyPush()` 複製到 `goal_shared_expenses`（`sync/party-v6.sql`，`party.v6`，沒執行時 `canSplit()` 是 false、整個隱藏）；傳過哪些記在 localStorage `goal.moneySent@<帳號>`，只有 `state.deleted` 裡有的才能當成刪掉。餘額只用雲端的 `goal_shared_balance()`，不另外存。對方的明細 `party.money` 只放記憶體、經過 `validMoney()`；`src` = 從對方那筆「記進我的帳」。不進 `partyDayRows()` 和共同時間軸。
+
 - **生活時間軸（build 28）**：`viewLife()`，`lifeIndex()` 每次從 `state.events` 整理成一天一筆（不另外存），`dayCard()` 畫一張卡，`memories()` 找以前的今天（有日記、影劇或徽章才算，月底沒有同一天就跳過）。日記內容用 `.jent[data-jid]` 交給 `fillJournal()` 解密。新增生活類事件時要加進 `lifeIndex()` 和 `dayCard()`。
 
 - **速度（build 34）**：「今天」頁每次重畫都會跑的東西不要呼叫 `lifeIndex()`（會整理全部紀錄），回憶用 `memIndex()`。
@@ -72,6 +74,7 @@
 - 測鎖機功能：在 `addInitScript` 裡放一個假的 `window.Capacitor`（`isNativePlatform: () => true`、`nativePromise` 依方法名稱回傳假資料：`guardStatus`、`focusStart`、`drainQueue`、`healthRead`…），就能在瀏覽器裡測專注面板、緊急解鎖、Health Connect 轉換。
 - 原生程式在雲端可以做編譯檢查：從 GitHub raw 下載 `Reginer/aosp-android-jar` 的 `android-36/android.jar`，Capacitor 類別寫幾個空殼，`javac -cp android.jar` 編譯 `com/wayne/goal/*.java`（Google Maven 連不到，不能跑 Gradle）。空殼要跟真的 Capacitor 一樣：`JSObject.fromJSONObject()` 會丟 checked `JSONException`，呼叫的地方都要包 try-catch（build 9 的 `guardStatus()` 漏了，空殼又沒丟例外，所以一直沒抓到）。
 - 測隊伍時把 `__goal.partyApi` 的方法換成回傳假資料的函式，再呼叫 `__goal.syncParty()`。
+- 測情侶一起記帳：`node sync/test/couple-money-test.mjs`（兩個帳號，約 80 秒）；權限 `bash sync/test/run-party-v6-test.sh`。
 - 測記帳：`node sync/test/spend-test.mjs`（不連網路，約 15 秒）。
 - 測時間軸和回憶：`node sync/test/life-test.mjs`。
 - 測情侶隊的時間軸和隱私：`node sync/test/couple-life-test.mjs`（兩個帳號、假的 Supabase）。

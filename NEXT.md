@@ -1,6 +1,6 @@
 # 接下來要實作的事
 
-> 更新：2026-12-29　｜　目前網頁 build 40，原生 NATIVE_VERSION 6（`version.json` 的 minNative 6）
+> 更新：2026-12-29　｜　目前網頁 build 41，原生 NATIVE_VERSION 6（`version.json` 的 minNative 6）
 > 先讀 `CLAUDE.md`（架構、發佈規則、測試方法）。設計理由與研究依據在 `PLAN.md` 第 8 節。
 
 ## 目前狀態
@@ -88,6 +88,9 @@
 - **build 30「今天」頁瘦身（2026-12-29）**：`fold()` / `foldOpen()` / `FOLDS`、今天的紀錄先顯示 3 筆（`LOG_SHORT`）、手機打卡格圖示和名字同一行。測試 `node sync/test/today-test.mjs`。
   - 已知取捨：每台裝置各自記哪幾塊打開；沒有移除任何功能，也沒有改面板順序。
 
+- **build 41 情侶一起記帳（2026-12-29，使用者選的）**：`moneyPanel()`、`moneyPush()`、`moneySettle()`、`moneyCopy()`；測試 `node sync/test/couple-money-test.mjs`、`bash sync/test/run-party-v6-test.sh`。
+  - 🙋 使用者要做：在 Supabase 的 SQL Editor 執行 `sync/party-v6.sql`。沒執行時整個功能不顯示，其他照常。
+  - 已知取捨：總金額是明文；明細只列最近 3 個月（餘額算全部的）；有人退出再加入，以前的不算。
 - **build 40 保留以前的分數（2026-12-29，使用者決定）**：`settings.habitWas`、`keepHabitWas()`、`compute()` 的 `habitAt()`；測試 `node sync/test/habit-score-test.mjs`。更新前就改過、刪過的沒有紀錄，照舊。
 - **build 39 情侶的每週回顧（2026-12-29）**：`coupleWeek()`、`coupleWeekPanel()`、`coupleWeekNote()`；測試 `node sync/test/couple-week-test.mjs`。同時重新檢查 build 35～38：`dayMoods()`、`dayCard()` 改成寫了內容的日記心情優先。
 - **build 38 簡單模式（2026-12-29）**：`settings.simple`、`isSimple()`、`setSimple()`，跟著帳號同步；測試 `node sync/test/simple-test.mjs`。

@@ -773,6 +773,14 @@ textarea.in.jwb{font-family:var(--ff-zh);font-size:17px;line-height:1.75;min-hei
 .sp .jwf{align-items:center}
 .sp .jwf .mini{font-size:14.5px;padding:6px 12px;color:var(--chalk)}
 .sptotal .num{display:block;font-size:42px;line-height:1.1;color:var(--brass-hi)}
+.spl{display:grid;gap:10px;justify-items:start}
+.spl[hidden],.spown[hidden]{display:none}
+.spl .hint{margin:0}
+.mnbal{padding:4px 0 10px;font-size:17px}
+.mnbal b{display:block;font-size:36px;line-height:1.15;color:var(--brass-hi)}
+.mnbal small{display:block;color:var(--chalk-dim);font-size:14px;margin-top:2px}
+.mnlog{margin-top:12px}
+.mnlog .mini{margin-top:4px}
 .sptotal small{color:var(--chalk-dim);font-size:14px}
 .spcat{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:2px}
 .spcat button{width:100%;background:none;border:0;border-radius:8px;color:var(--chalk);display:grid;grid-template-columns:104px minmax(30px,1fr) auto 38px;gap:10px;align-items:center;padding:8px 6px;text-align:left;font-size:15px}
@@ -1179,7 +1187,7 @@ if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw
    ========================================================= */
 /* 版本號：每次修改這個檔案都要 +1，並同步更新 version.json 的 build。
    Android App 會比對這個數字，有新版就自動下載。 */
-const APP_BUILD = 40;
+const APP_BUILD = 41;
 const LS_KEY = 'goal.v1';
 const TAB_KEY = 'goal.tab';
 /* 手機底部只放 5 個分頁：日記、影劇、徽章牆、紀錄、設定收進「我的」，頁面上方有子分頁 */
@@ -1416,7 +1424,8 @@ const pqTier = id => { const roll = hashStr('pq:' + id) % 1000; let acc = 0; ret
 const partyUI = { pick: null, rejectFor: '', chatOpen: false, draft: '', poll: null };   // 隊伍面板的暫時狀態；pick：{ uid, mode: 'cheer' | 'gift' }
 const party = { status: 'off', info: null, members: [], days: {}, cheers: [], raw: null, error: '', busy: false, pushed: '', leaveArm: 0,
   v4: false, kind: 'friends', since: null, exchange: [], replies: [], answers: [], shared: new Set(),   // 情侶隊（build 23）
-  v5: false, wTitles: [], wRows: [], wList: [] };   // 一起看的片、想一起看的片單（build 24）
+  v5: false, wTitles: [], wRows: [], wList: [],   // 一起看的片、想一起看的片單（build 24）
+  v6: false, money: null, bal: null };   // 我們的帳（build 41）；null = 這次還沒從雲端拿到
 const cpUI = { drafts: {}, ans: '', only: '' };   // 交換日記的回覆、每日一問還沒送出的字（重新整理畫面時保留）
 const bossMaxHp = (b, L) => Math.round(b.days * BOSS.dayDmg * (1 + 0.5 * (L - 1)));
 function hashStr(str) { let h = 2166136261; for (const ch of str) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -1885,7 +1894,7 @@ function compute() {
       else { d.watchXp = (d.watchXp || 0) + 1; wScored[k] = e.id; wStat.reviews++; r = { xp: WATCH.xp, coins: WATCH.coins, tag: '' }; cat = 'hobby'; }
     } else if (e.type === 'expense') {         // 記帳：每個日期第一筆給固定的分（補記只有昨天算）；跟金額無關，不算「有紀錄」
       const mk = e.day.slice(0, 7); eMonths[mk] = (eMonths[mk] || 0) + e.amount;
-      if (e.amount) eSpent.add(e.day); else eZero.push(e);
+      if (e.cat) eSpent.add(e.day); else eZero.push(e);
       if (!eScored[e.day] && Math.abs(daysBetween(e.day, dk)) <= 1) { eScored[e.day] = e.id; r = { xp: EXPENSE.xp, coins: EXPENSE.coins, tag: '' }; cat = 'life'; }   // 改過「一天從幾點開始」的話，半夜記的可能差到後一天
     } else if (e.type === 'gate') {            // 分心 App：放行只記錄（加買的扣代幣）；選「算了」給一點代幣
       if (e.skipped) { const c = d.skips = (d.skips || 0) + 1; fo.skips++;
@@ -2123,6 +2132,7 @@ function removeEvent(id) {
   const [ev] = state.events.splice(i, 1); state.deleted.push(id); commit();
   if (ev.type === 'journal' && party.shared.has(id)) cpUnshare(id, null, true);   // 刪掉的日記也從交換日記收回
   if (ev.type === 'watch' && ev.with && isCouple() && party.v5) cwUnshare(ev, true);   // 一起看的心得也收回
+  if (ev.type === 'expense' && ev.split) moneySync();   // 兩個人的花費，另一半那邊也拿掉
   toast(`已刪除「${esc(eventTitle(ev))}」`, { label: '復原', fn: () => {
     state.deleted = state.deleted.filter(x => x !== id); state.events.push(ev); commit(); } });
 }
@@ -2174,7 +2184,7 @@ function eventTitle(e) {
   if (e.type === 'journal') return `${e.day === dayKey(e.ts) ? '' : `補寫${dayLabel(e.day)}的`}日記・${fmt(e.words || 0)} 字`;
   if (e.type === 'couple') return COUPLE_ACTS[e.act]?.[1] || '情侶隊';
   if (e.type === 'watch') return `${e.media === 'tv' ? '追劇' : '看電影'}：${e.title}${watchPart(e)}${e.rating ? `（${e.rating / 2} 顆星）` : ''}`;
-  if (e.type === 'expense') return e.amount ? `${ECATS[e.cat][1]} NT$${fmt(e.amount)}` : `${e.day === dayKey(e.ts) ? '今天' : dayLabel(e.day)}沒花錢`;
+  if (e.type === 'expense') return e.cat ? `${ECATS[e.cat][1]} NT$${fmt(e.amount)}${e.split ? '（兩個人的）' : ''}` : `${e.day === dayKey(e.ts) ? '今天' : dayLabel(e.day)}沒花錢`;
   return e.title || '紀錄';
 }
 function eventIcon(e) {
@@ -2198,7 +2208,7 @@ function eventIcon(e) {
   if (e.type === 'journal') return MOODS[e.mood]?.[0] || '📔';
   if (e.type === 'couple') return COUPLE_ACTS[e.act]?.[0] || '💞';
   if (e.type === 'watch') return e.media === 'tv' ? '📺' : '🎬';
-  if (e.type === 'expense') return e.amount ? ECATS[e.cat][0] : '🍃';
+  if (e.type === 'expense') return e.cat ? ECATS[e.cat][0] : '🍃';
   return e.icon || '⭐';
 }
 /* ---------- 資料檢查 ----------
@@ -2210,6 +2220,10 @@ const num = (v, lo, hi, d = 0) => { const n = Number(v); return Number.isFinite(
 const cleanIcon = v => { const t = str(v, 32).trim(); return t && !/[<>&"'`\\]/.test(t) ? [...t].slice(0, 4).join('') : ''; };
 const safeKey = v => { const t = str(v, 160); return t && !BAD_KEYS.has(t) ? t : ''; };
 const isoOk = v => typeof v === 'string' && Number.isFinite(Date.parse(v));
+// 兩個人的花費（build 41）：{ party, with 另一半, by 誰付的 'me' | 'them', total 總金額, owed 沒付錢的人該還多少, at 什麼時候開始分享 }
+const splitOk = x => !!x && typeof x === 'object' && uuidOk(x.party) && uuidOk(x.with) && (x.by === 'me' || x.by === 'them') && Number.isInteger(x.total) && x.total >= 1 && x.total <= EXPENSE.max
+  && Number.isInteger(x.owed) && x.owed >= 0 && x.owed <= x.total && isoOk(x.at);
+const splitMine = x => x.by === 'me' ? x.total - x.owed : x.owed;
 function validEvent(e) {
   if (!e || typeof e !== 'object' || Array.isArray(e) || !safeKey(e.id) || !isoOk(e.ts)) return null;
   switch (e.type) {
@@ -2254,8 +2268,9 @@ function validEvent(e) {
       if (e.review != null && !(typeof e.review === 'string' && e.review && e.review.length <= WATCH.maxLen)) return null;
       return Number.isInteger(e.words) && e.words >= 0 && e.words <= 20000 && (e.with == null || (e.with === true && e.tmdb != null)) && (e.editedAt == null || isoOk(e.editedAt)) ? e : null;
     }
-    // 記帳只由網頁自己產生（normalize 不接受）；amount 0 = 那天沒花錢（沒有分類）
-    case 'expense': return dayOk(e.day) && Number.isInteger(e.amount) && e.amount >= 0 && e.amount <= EXPENSE.max && (e.amount ? typeof e.cat === 'string' && Object.hasOwn(ECATS, e.cat) : e.cat == null)
+    // 記帳只由網頁自己產生（normalize 不接受）；amount 0 = 那天沒花錢（沒有分類）。split = 兩個人的花費，amount 是自己分攤的那一份（可以是 0）；src = 從另一半那筆記過來時的金額
+    case 'expense': return dayOk(e.day) && Number.isInteger(e.amount) && e.amount >= 0 && e.amount <= EXPENSE.max && (e.amount || e.split != null ? typeof e.cat === 'string' && Object.hasOwn(ECATS, e.cat) : e.cat == null)
+      && (e.split == null || (splitOk(e.split) && splitMine(e.split) === e.amount)) && (e.src == null || (Number.isInteger(e.src) && e.src > 0 && e.src <= EXPENSE.max))
       && (e.note == null || (typeof e.note === 'string' && e.note !== '' && cut(e.note, EXPENSE.noteLen) === e.note)) && (e.editedAt == null || isoOk(e.editedAt)) ? e : null;
     // 寶箱、外觀只由網頁自己產生（normalize 不接受），這裡只檢查格式
     case 'chest_open': return dayOk(e.day) ? e : null;
@@ -2624,6 +2639,7 @@ function render(mode) {
   }
   if (tab === 'life') fillJournal();
   if (tab === 'journal') { fillJournal(); if (jf.view === 'ex' && isCouple()) cpMarkSeen(); }
+  if (tab === 'spend') moneyMarkSeen();
   if (keepId) { const i = document.getElementById(keepId); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
   if (pendingStamp && tab === 'today') requestAnimationFrame(playStamp);
   if (chatFocus) { const i = $('#pchatin'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
@@ -3329,6 +3345,8 @@ function coupleNotes(tk) {
   if (n > 0) { const t = annivText(party.since, tk); if (t.startsWith('今天')) out.push(`<div class="note cpnote"><span>💞 ${t.replace('今天是', `今天是你們在一起的`)}</span></div>`); }
   const nw = cpNew();
   if (nw.n) out.push(`<div class="note cpnote"><span>💌 ${pn}${nw.ents.length ? `分享了 ${nw.ents.length} 篇日記` : ''}${nw.ents.length && nw.reps.length ? '，還' : ''}${nw.reps.length ? `回了 ${nw.reps.length} 則` : ''}給你。</span><span class="btns"><button class="btn btn-brass btn-sm" data-act="cpex">看看</button></span></div>`);
+  const ms = moneyNews(tk), spent = ms.filter(x => x.kind === 'spend').length;
+  if (ms.length) out.push(`<div class="note cpnote"><span>💰 ${pn}${spent ? `記了 ${spent} 筆兩個人的花費` : '結清了你們的帳'}。</span><span class="btns"><button class="btn btn-brass btn-sm" data-act="mngo">看看</button></span></div>`);
   const w = coupleWeekNote(tk); if (w) out.push(w);
   return out;
 }
@@ -3343,7 +3361,7 @@ function couplePanel(S, tk) {
         : `<b>${esc(party.info.name)}</b><small>設定在一起的日子，就會幫你們數天數 <button class="mini" data-tab="settings">設定</button></small>`}</div></div>
     <div class="cpmoods">${card('你', mm, esc(mySub))}${p ? card(pn, pd?.mood || 0, esc(pSub)) : '<div class="cpm wait"><span class="cpme" aria-hidden="true">💌</span><div><b>等另一半加入</b><small>到設定複製邀請碼傳給對方</small></div></div>'}</div>
     ${p ? cpQuestionHTML(tk, p) : ''}
-    <div class="btns" style="margin-top:12px"><button class="btn btn-ghost" data-act="cpex">💌 交換日記${nw.n ? ` <b class="cpdot num">${nw.n}</b>` : ''}</button><button class="btn btn-ghost" data-act="cplife">💞 我們的時間軸</button><button class="btn btn-ghost" data-act="jwrite">寫日記</button></div>
+    <div class="btns" style="margin-top:12px"><button class="btn btn-ghost" data-act="cpex">💌 交換日記${nw.n ? ` <b class="cpdot num">${nw.n}</b>` : ''}</button><button class="btn btn-ghost" data-act="cplife">💞 我們的時間軸</button>${canSplit() ? '<button class="btn btn-ghost" data-act="mngo">💰 我們的帳</button>' : ''}<button class="btn btn-ghost" data-act="jwrite">寫日記</button></div>
     <p class="hint" style="margin:10px 0 0">每天第一次分享日記、回覆另一半、回答每日一問，各 +${COUPLE.xp} XP、+${COUPLE.coins} 代幣。</p></section>`;
 }
 function cpQuestionHTML(tk, p) {
@@ -4552,7 +4570,7 @@ function lifePanel(S, tk) {
   return `<section class="panel lifep"><h2>記生活</h2><div class="lifes">
       ${tile('jwrite', m ? m[0] : '📔', '日記', jt.length, jt.length ? `${fmt(words)} 字${S.journal.scored.has(tk) ? '' : `・滿 ${JOURNAL.min} 字有獎勵`}` : `+${JOURNAL.xp} XP`, 'var(--life)')}
       ${tile('wwopen', '🎬', '影劇', ws, ws ? `今天 ${ws} 部` : `+${WATCH.xp} XP`, 'var(--hobby)')}
-      ${tile('spopen', '💰', '記帳', es.length, es.length ? (sum ? `今天 $${fmt(sum)}` : '今天沒花錢') : `+${EXPENSE.xp} XP`, 'var(--health)')}</div>${tab === 'today' ? quickRow() : ''}
+      ${tile('spopen', '💰', '記帳', es.length, es.length ? (es.some(e => e.cat) ? `今天 $${fmt(sum)}` : '今天沒花錢') : `+${EXPENSE.xp} XP`, 'var(--health)')}</div>${tab === 'today' ? quickRow() : ''}
     ${run || back || memb ? `<p class="lifel">${run}${back}${memb}</p>` : ''}</section>`;
 }
 /* ---------- 「生活 → 時間軸」（build 28） ----------
@@ -4592,13 +4610,13 @@ function dayCard(k, d, S, label) {
   const chips = [...Object.entries(d.habits).map(([id, c]) => { const h = habitAny(id); return h ? `${esc(h.icon)} ${esc(h.name)}${c > 1 ? ` ×${c}` : ''}` : ''; }),
     d.lc ? `🧩 解題 ${d.lc} 次` : '', d.focus ? `🔒 鎖機 ${d.focus} 分` : '', d.crits ? `⚔️ 忍住 ${d.crits} 次` : '', d.share ? '💌 分享了日記' : ''].filter(Boolean);
   for (const e of d.journal) if (e.quick) for (const t of e.tags || []) chips.push(`#${esc(t)}`);
-  const cats = [...new Set(d.expense.filter(e => e.amount).map(e => e.cat))];
+  const cats = [...new Set(d.expense.filter(e => e.cat).map(e => e.cat))];
   return `<article class="tld"><div class="tlday" ${mood ? `style="--mc:var(--m${mood})"` : ''}><b class="num">${n}</b><small>${WEEK[new Date(y, m - 1, n).getDay()]}</small>${mood ? `<span role="img" aria-label="心情${MOODS[mood][1]}">${MOODS[mood][0]}</span>` : ''}</div>
     <div class="tlc"><div class="tlh"><b>${label ? `${label}・` : ''}${dayLabel(k)}${y !== Number(todayKey().slice(0, 4)) ? `（${y}）` : ''}</b>${xp ? `<span class="dim num">+${fmt(xp)} XP</span>` : ''}</div>
     ${d.journal.filter(e => !e.quick).map(e => { const c = jCached(e); return open ? `<div class="jent tlj${c ? '' : ' enc'}" data-jid="${esc(e.id)}" ${c ? 'data-filled="1"' : ''}><h3 class="jt">${c ? esc(c.t) : ''}</h3><p class="jb">${c ? esc(c.b) : '解密中…'}</p></div>` : ''; }).join('')}
     ${d.journal.some(e => !e.quick) ? `<button class="tlr" data-act="tlj" data-day="${k}">📔 ${open ? '看這天的日記' : `日記 ${fmt(d.journal.reduce((a, e) => a + (e.words || 0), 0))} 字，輸入日記密碼就看得到`} ›</button>` : ''}
     ${d.watch.map(e => `<div class="tlw">${posterHTML(e.poster, e.media)}<div><b>${esc(e.title)}</b>${esc(watchPart(e))} ${e.with ? '🛋️' : ''}<div>${starsHTML(e.rating)}</div>${e.review ? `<p>${esc(e.review)}</p>` : ''}</div></div>`).join('')}
-    ${d.expense.length ? `<button class="tlr" data-act="tle" data-day="${k}">${sum ? `💰 花了 <b class="num">NT$${fmt(sum)}</b> <span aria-hidden="true">${cats.map(c => ECATS[c][0]).join('')}</span> ›` : '🍃 沒花錢'}</button>` : ''}
+    ${d.expense.length ? `<button class="tlr" data-act="tle" data-day="${k}">${cats.length ? `💰 花了 <b class="num">NT$${fmt(sum)}</b> <span aria-hidden="true">${cats.map(c => ECATS[c][0]).join('')}</span> ›` : '🍃 沒花錢'}</button>` : ''}
     ${chips.length ? `<div class="tlchips">${chips.map(c => `<span>${c}</span>`).join('')}</div>` : ''}
     ${d.badges.length ? `<p class="tlb">🏅 拿到${d.badges.slice(0, 4).map(a => `「${esc(a.name)}」`).join('')}${d.badges.length > 4 ? `等 ${d.badges.length} 個徽章` : ''}</p>` : ''}</div></article>`;
 }
@@ -5083,32 +5101,51 @@ function spOpen(o = {}) {
   const old = o.id ? state.events.find(e => e.id === o.id && e.type === 'expense') : null; if (o.id && !old) return;
   const tk = todayKey(), day = old ? old.day : dayOk(o.day) && o.day <= tk ? o.day : tk, none = !state.events.some(e => e.type === 'expense' && e.day === day);
   sp.id = old ? old.id : null;
+  const can = canSplit() && !(old && old.src), pn = esc(partner()?.name || '另一半'), was = can && old && splitLive(old) ? old.split : null, how = was ? was.owed === 0 ? 'treat' : was.owed === Math.floor(was.total / 2) ? 'half' : 'own' : 'half', val = was ? was.total : old ? old.amount : 0;
+  const seg = (name, on, items) => `<div class="seg zh" role="radiogroup">${items.map(([v, n]) => `<label style="--dc:var(--rose)"><input type="radio" name="${name}" value="${v}" ${on === v ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div>`;
   const ov = wwShell(old ? '編輯花費' : '記一筆花費');
   ov.innerHTML = `<form id="spform" class="jw sp" autocomplete="off">
     <button type="submit" class="sr" tabindex="-1" aria-hidden="true">存檔</button>
     <div class="jwh"><button type="button" class="btn btn-ghost" data-act="wwclose">取消</button><b>${old ? '編輯花費' : '記一筆'}</b>
       <label><span class="sr">哪一天</span><input class="in num" type="date" name="day" value="${esc(day)}" max="${tk}" required></label></div>
-    <label class="spamt"><span>NT$</span><input class="num" name="amount" inputmode="numeric" maxlength="11" placeholder="0" aria-label="金額" value="${old && old.amount ? old.amount : ''}"></label>
+    <label class="spamt"><span>NT$</span><input class="num" name="amount" inputmode="numeric" maxlength="11" placeholder="0" aria-label="金額" value="${val || ''}"></label>
     <input class="in" name="note" maxlength="${EXPENSE.noteLen}" placeholder="備註（可以不寫）" aria-label="備註" value="${esc(old ? old.note || '' : cut(o.note, EXPENSE.noteLen))}">
+    ${can ? `<label class="jwshare">${sw('name="split"', !!was || (!old && !!o.split))}<span>💞 兩個人的花費<small>打開後，${pn}看得到這筆的日期、金額、分類和備註</small></span></label>
+    <div class="spl" hidden>${seg('by', was ? was.by : 'me', [['me', '我付的'], ['them', `${pn}付的`]])}${seg('how', how, [['half', '各半'], ['treat', '請客'], ['own', '自己填']])}
+      <label class="field spown" hidden>我分攤多少（NT$）<input class="in num" name="mine" inputmode="numeric" maxlength="11" value="${how === 'own' ? splitMine(was) : ''}"></label><p class="hint" id="spprev" role="status"></p></div>` : ''}
     <div class="spcats" role="group" aria-label="分類，點了就存檔">${Object.entries(ECATS).map(([k, [i, n]]) => `<button type="submit" name="cat" value="${k}" ${old && old.cat === k ? 'class="on" aria-current="true"' : ''}><span aria-hidden="true">${i}</span>${n}</button>`).join('')}</div>
     <div class="jwf"><span>${old ? '改好後點一個分類就存檔' : '打金額，點分類就存好了'}</span>${!old && none ? '<button type="submit" class="mini" name="cat" value="none">🍃 這天沒花錢</button>' : ''}</div></form>`;
-  const a = ov.querySelector('[name="amount"]'); a.focus(); a.select();
+  const a = ov.querySelector('[name="amount"]'); a.focus(); a.select(); spPrev();
 }
 function spSave(f, btn) {
   const fd = new FormData(f), old = sp.id ? state.events.find(e => e.id === sp.id && e.type === 'expense') : null, tk = todayKey(), dv = String(fd.get('day') || ''), day = dayOk(dv) && dv <= tk ? dv : tk;
-  const zero = btn?.value === 'none', cat = Object.hasOwn(ECATS, btn?.value || '') ? btn.value : old?.cat, amount = zero ? 0 : parseAmount(fd.get('amount')), note = cut(fd.get('note'), EXPENSE.noteLen);
-  if (!zero && !amount) { toast(`金額要是 1 到 ${fmt(EXPENSE.max)} 的整數。`); f.querySelector('[name="amount"]').focus(); return; }
+  const zero = btn?.value === 'none', cat = Object.hasOwn(ECATS, btn?.value || '') ? btn.value : old?.cat, X = !zero && canSplit() && fd.get('split') ? spCalc(f) : null, total = zero ? 0 : parseAmount(fd.get('amount')), note = cut(fd.get('note'), EXPENSE.noteLen);
+  if (!zero && !total) { toast(`金額要是 1 到 ${fmt(EXPENSE.max)} 的整數。`); f.querySelector('[name="amount"]').focus(); return; }
+  if (X && X.err) { toast(X.err); f.querySelector('[name="mine"]').focus(); return; }
   if (!zero && !cat) { toast('再點一個分類就存好了。'); return; }
+  const split = X ? { party: party.info.id, with: partner().uid, by: X.by, total: X.total, owed: X.owed, at: old && splitLive(old) ? old.split.at : nowISO() } : null, amount = X ? X.mine : total;
   if (zero && state.events.some(e => e.type === 'expense' && e.day === day)) { toast('那天已經有記帳了。'); return; }
-  const id = old ? old.id : uid('e'), ev = { id, type: 'expense', ts: old ? old.ts : nowISO(), day, amount, ...(zero ? {} : { cat }), ...(note ? { note } : {}), ...(old ? { editedAt: nowISO() } : {}) };
+  const id = old ? old.id : uid('e'), ev = { id, type: 'expense', ts: old ? old.ts : nowISO(), day, amount, ...(zero ? {} : { cat }), ...(note ? { note } : {}), ...(split ? { split } : {}), ...(old && old.src ? { src: old.src } : {}), ...(old ? { editedAt: nowISO() } : {}) };
   if (!validEvent(ev)) { toast('資料格式不對，沒有存。'); return; }
   const rect = btn?.getBoundingClientRect(); sp.id = null;
   if (old) state.events[state.events.indexOf(old)] = ev; else addEvent(ev);
-  wwClose(); commit();
+  wwClose(); commit(); if (split || old?.split) moneySync();
   const S = compute(), r = S.per[id];
   if (!old && r.xp) { chime('tick'); haptic('tap'); flyXp(rect, `+${r.xp} XP`); }
   const P = budgetInfo(S), left = P && day.startsWith(P.mk) && !zero ? (P.left >= 0 ? `，這個月還能花 NT$${fmt(P.left)}` : `，這個月超出預算 NT$${fmt(-P.left)}`) : '';
-  toast(`${old ? '改好了' : '記好了'}：${esc(eventTitle(ev))}${!old && r.xp ? `，+${r.xp} XP、+${r.coins} 代幣` : ''}${left}。`, old || zero ? null : { label: '再記一筆', fn: () => spOpen({ day }) });
+  toast(`${old ? '改好了' : '記好了'}：${esc(eventTitle(ev))}${!old && r.xp ? `，+${r.xp} XP、+${r.coins} 代幣` : ''}${X && X.owed ? `，${X.by === 'me' ? `${esc(partner().name)}欠你` : `你欠${esc(partner().name)}`} NT$${fmt(X.owed)}` : ''}${left}。`, old || zero ? null : { label: '再記一筆', fn: () => spOpen({ day, split: !!X }) });
+}
+// 兩個人的花費怎麼分：總金額是上面打的金額；各半有零頭時算在付錢的人身上
+function spCalc(f) {
+  const fd = new FormData(f), total = parseAmount(fd.get('amount')), by = fd.get('by') === 'them' ? 'them' : 'me', how = fd.get('how'), raw = String(fd.get('mine') || '').trim(); let owed = how === 'treat' ? 0 : Math.floor(total / 2), err = '';
+  if (how === 'own') { const m = /^[0０]+$/.test(raw) ? 0 : parseAmount(raw) || -1; if (m < 0 || m > total) err = '填一下你分攤多少，0 到總金額之間的整數。'; else owed = by === 'me' ? total - m : m; }
+  return { total, by, owed, err, mine: by === 'me' ? total - owed : owed };
+}
+function spPrev() {
+  const f = $('#spform'), box = f?.querySelector('.spl'); if (!box) return;
+  box.hidden = !f.querySelector('[name="split"]').checked; box.querySelector('.spown').hidden = f.querySelector('[name="how"]:checked')?.value !== 'own'; if (box.hidden) return;
+  const x = spCalc(f), pn = partner()?.name || '另一半', m = n => `NT$${fmt(n)}`;
+  $('#spprev').textContent = !x.total ? '上面打兩個人一共花了多少，這裡會算好。' : x.err || `${x.owed ? x.by === 'me' ? `${pn}欠你 ${m(x.owed)}` : `你欠${pn} ${m(x.owed)}` : x.by === 'me' ? `你請客，${pn}不用還` : `${pn}請客，你不用還`}。你的記帳會記自己的 ${m(x.mine)}。`;
 }
 // 這個月的預算進度：left 還能花多少、perDay 剩下的天數每天可以花多少、pace 比平均進度多花（正）或少花（負）
 function budgetInfo(S) {
@@ -5134,21 +5171,126 @@ function viewSpend(S) {
   if (sf.cat && !byCat[sf.cat]) sf.cat = '';
   const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1]), top = cats[0]?.[1] || 1, days = {};
   for (const e of mon) if (!sf.cat || e.cat === sf.cat) (days[e.day] ||= []).push(e);
-  for (const k of Object.keys(days)) if (days[k].some(e => e.amount)) days[k] = days[k].filter(e => e.amount);
+  for (const k of Object.keys(days)) if (days[k].some(e => e.cat)) days[k] = days[k].filter(e => e.cat);
   const keys = Object.keys(days).sort().reverse(), saved = state.events.reduce((a, e) => a + (e.type === 'restraint' && e.amount > 0 && dayKey(e.ts).startsWith(mk) ? e.amount : 0), 0);
   const stat = (v, l) => `<div class="stat"><span class="num">${v}</span><small>${l}</small></div>`;
-  const row = e => `<li><span class="i" aria-hidden="true">${eventIcon(e)}</span><button class="spe" ${e.amount ? `data-act="spedit" data-id="${esc(e.id)}" aria-label="編輯 ${esc(eventTitle(e))}"` : 'disabled'}><b>${e.amount ? ECATS[e.cat][1] : '沒花錢'}</b>${e.note ? `<small>${esc(e.note)}</small>` : ''}</button>
-    <span class="rw">${e.amount ? fmt(e.amount) : ''}</span><button class="btn-x" data-act="del" data-id="${esc(e.id)}" aria-label="刪除這筆帳" title="刪除">×</button></li>`;
+  const row = e => `<li><span class="i" aria-hidden="true">${eventIcon(e)}</span><button class="spe" ${e.cat ? `data-act="spedit" data-id="${esc(e.id)}" aria-label="編輯 ${esc(eventTitle(e))}"` : 'disabled'}><b>${e.cat ? ECATS[e.cat][1] : '沒花錢'}</b>${e.note ? `<small>${esc(e.note)}</small>` : ''}${e.split ? `<small>💞 兩個人一共 NT$${fmt(e.split.total)}</small>` : ''}</button>
+    <span class="rw">${e.cat ? fmt(e.amount) : ''}</span><button class="btn-x" data-act="del" data-id="${esc(e.id)}" aria-label="刪除這筆帳" title="刪除">×</button></li>`;
   return `<section class="panel"><div class="rhead"><h2>記帳</h2><button class="btn btn-brass" data-act="spopen">記一筆</button></div>
-      <p class="hint" style="margin:0 0 6px">每天第一筆 +${EXPENSE.xp} XP、+${EXPENSE.coins} 代幣，花多花少都一樣，沒花錢的日子也可以記。內容會同步到你的雲端（沒有加密），隊友看不到。</p>
+      <p class="hint" style="margin:0 0 6px">每天第一筆 +${EXPENSE.xp} XP、+${EXPENSE.coins} 代幣，花多花少都一樣，沒花錢的日子也可以記。內容會同步到你的雲端（沒有加密），隊友看不到${canSplit() ? '，只有打開「兩個人的花費」的那幾筆，另一半看得到' : ''}。</p>
       <div class="stats">${stat(S.expense.run, '連續記帳天數')}${stat(S.expense.days, '記帳的天數')}${stat(`$${fmt(saved)}`, `${Number(mk.slice(5))} 月忍住省下的`)}</div></section>
+    ${moneyPanel()}
     <div class="grid2"><div><section class="panel"><div class="jcalh"><button class="btn-x" data-act="spmon" data-d="1" aria-label="上個月">‹</button><b>${recapLabel(mk)}</b><button class="btn-x" data-act="spmon" data-d="-1" aria-label="下個月" ${sf.month <= 0 ? 'disabled' : ''}>›</button></div>
-      <div class="sptotal"><span class="num">NT$${fmt(total)}</span><small>${prev ? `上個月 NT$${fmt(prev)}` : mon.length ? `${mon.filter(e => e.amount).length} 筆` : '這個月還沒有記帳'}</small></div>
+      <div class="sptotal"><span class="num">NT$${fmt(total)}</span><small>${prev ? `上個月 NT$${fmt(prev)}` : mon.length ? `${mon.filter(e => e.cat).length} 筆` : '這個月還沒有記帳'}</small></div>
       ${cats.length ? `<ul class="spcat">${cats.map(([k, v]) => `<li><button data-act="spcat" data-k="${k}" aria-pressed="${sf.cat === k}"><span class="n"><span aria-hidden="true">${ECATS[k][0]}</span> ${ECATS[k][1]}</span><span class="b"><i style="width:${v / top * 100}%"></i></span><span class="num v">${fmt(v)}</span><span class="num p">${Math.round(v / total * 100)}%</span></button></li>`).join('')}</ul>` : ''}</section>
       ${sf.month === 0 ? `<section class="panel"><h2>這個月的預算</h2>${budgetHTML(S)}</section>` : ''}</div>
     <div><section class="panel"><h2>${sf.cat ? `${ECATS[sf.cat][0]} ${ECATS[sf.cat][1]}` : '明細'}${sf.cat ? ' <button class="mini" data-act="spcat" data-k="">看全部</button>' : ''}</h2>
       ${keys.length ? keys.slice(0, sf.more).map(k => `<div class="day"><div class="dayhead"><b>${dayLabel(k)}</b><span>NT$${fmt(days[k].reduce((a, e) => a + e.amount, 0))}</span></div><ul class="log splog">${days[k].map(row).join('')}</ul></div>`).join('') : '<p class="empty">還沒有紀錄。打金額、點分類，兩步就記好。</p>'}
       ${keys.length > sf.more ? '<div class="btns" style="margin-top:12px"><button class="btn btn-ghost" data-act="spmore">顯示更多</button></div>' : ''}</section></div></div>`;
+}
+
+/* ---------- 情侶一起記帳：我們的帳（build 41，sync/party-v6.sql） ----------
+   打開「兩個人的花費」的 expense 事件（有 split）複製一份到 goal_shared_expenses；私人的記帳不會上傳。餘額每次由雲端從明細加總（goal_shared_balance()），不另外存。
+   離線時照樣能記：moneyPush() 每次同步比對哪幾筆還沒傳（或改過、刪掉了），補傳。對方的明細只放記憶體（saveParty() 不存）。 */
+const MONEY = { months: 3, more: 8, noteDays: 14 };
+const mn = { more: MONEY.more, ask: null, busy: false };   // ask：按了結清、等確認的餘額
+const canSplit = () => isCouple() && party.v6 && !!partner();
+const splitLive = e => !!e.split && !!party.info && e.split.party === party.info.id && e.split.with === partner()?.uid;   // 換了隊伍或另一半，以前的就只是自己的記帳
+const moneySince = () => Math.max(0, ...party.members.map(m => tms(m.joined) || 0));   // 有人退出再加入：之前的不算（雲端也用同一條規則）
+const MONEY_LS = () => `goal.moneySent@${myUid()}`, MONEY_SEEN = () => `goal.moneySeen@${myUid()}`;
+function moneyWant() {   // 應該在雲端的明細
+  const me = myUid(), o = new Map(); if (!canSplit() || state.owner !== me) return o;
+  const p = partner().uid, since = moneySince() - 12e4;   // 手機時鐘慢一點也沒關係
+  for (const e of state.events) if (e.type === 'expense' && splitLive(e) && tms(e.split.at) >= since) { const x = e.split, mine = x.by === 'me';
+    o.set(e.id, { party_id: x.party, entry_id: e.id, kind: 'spend', day: e.day, payer: mine ? me : p, other: mine ? p : me, amount: x.total, owed: x.owed, cat: e.cat, note: e.note || '' }); }
+  return o;
+}
+function moneySent() { try { const o = JSON.parse(lsGet(MONEY_LS())); if (o && o.party === party.info?.id && o.rows && typeof o.rows === 'object') return o.rows; } catch (e) { /* ignore */ } return {}; }
+const moneyPending = () => { const s = moneySent(); let n = 0; for (const [id, row] of moneyWant()) if (s[id] !== h32(row)) n++; return n; };
+async function moneyPush() {   // 有改到雲端就回傳 true
+  const me = myUid(); if (!canSplit() || mn.busy || state.owner !== me) return false;
+  const key = MONEY_LS(), pid = party.info.id, want = moneyWant(), sent = moneySent(), put = [], del = new Set(state.deleted), byId = new Map(state.events.map(e => [e.id, e])); let changed = false;
+  const keep = () => lsSet(key, JSON.stringify({ party: pid, rows: sent })), send = async a => { await partyApi.moneyPut(a.map(x => x.row)); for (const x of a) sent[x.id] = x.h; changed = true; keep(); };
+  mn.busy = true;
+  try {
+    for (const [id, row] of want) { const h = h32(row); if (sent[id] !== h) put.push({ id, h, row }); }
+    for (let i = 0; i < put.length; i += 100) { const a = put.slice(i, i + 100);
+      try { await send(a); } catch (err) { if (err.net || !(err.status >= 400 && err.status < 500)) throw err;   // 有一筆雲端不收時，其他的照傳
+        console.warn('money', err); if (a.length > 1) for (const x of a) { try { await send([x]); } catch (e2) { if (e2.net) throw e2; } } } }
+    for (const id of Object.keys(sent)) { if (want.has(id)) continue; const e = byId.get(id);
+      if (del.has(id) || (e && !e.split)) { await partyApi.moneyDel(me, id); changed = true; } else if (!e) continue;   // 紀錄還沒同步進來：不能當成刪掉
+      delete sent[id]; keep(); }
+  } finally { mn.busy = false; }
+  return changed;
+}
+async function moneyPull(raw) {
+  const [y, m] = todayKey().split('-').map(Number), d = new Date(y, m - MONEY.months, 1), from = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
+  [raw.money, raw.bal] = await Promise.all([partyApi.moneyPull(from), partyApi.moneyBal()]); raw.v6 = true;
+}
+async function moneySync() {   // 存檔、結清之後馬上傳；失敗的話下次同步會補
+  if (!canSplit()) return; const raw = party.raw;
+  try { await moneyPush(); await moneyPull(raw); if (party.raw === raw) applyParty(raw); } catch (e) { if (!e.net) console.warn('money', e); }
+  render(QUIET);
+}
+const moneyRows = () => { const p = partner()?.uid, me = myUid(), since = moneySince(); return (party.money || []).filter(x => (x.payer === me ? x.other === p : x.payer === p && x.other === me) && tms(x.at) >= since).sort((a, b) => a.day < b.day ? 1 : a.day > b.day ? -1 : tms(b.at) - tms(a.at)); };
+const moneyMine = x => x.payer === myUid() ? x.amount - x.owed : x.owed;   // 這一筆我分攤多少
+const moneyNews = tk => { if (!canSplit() || !party.money) return []; const me = myUid(), seen = lsGet(MONEY_SEEN()) || ''; return moneyRows().filter(x => x.author !== me && x.at > seen && daysBetween(dayKey(x.at), tk) <= MONEY.noteDays); };
+function moneyMarkSeen() { if (!canSplit() || !party.money) return; const me = myUid(), old = lsGet(MONEY_SEEN()) || ''; let m = old; for (const x of party.money) if (x.author !== me && x.at > m) m = x.at; if (m !== old) lsSet(MONEY_SEEN(), m); }
+const moneyBalText = (b, pn) => b > 0 ? `${pn}欠你` : `你欠${pn}`;
+function moneyPanel() {
+  if (!canSplit()) return '';
+  const me = myUid(), pn = esc(partner().name), wait = moneyPending(), head = `<div class="rhead"><h2>💞 我們的帳</h2><button class="btn btn-ghost" data-act="mnnew">記一筆兩個人的</button></div>`;
+  const waitP = wait ? `<p class="hint">有 ${wait} 筆還沒傳給${pn}，連上網路會自動補傳。</p>` : '';
+  if (!party.money || party.bal == null) return `<section class="panel couplep" id="moneyp">${head}<p class="hint" style="margin:0">連上網路後，這裡會顯示兩個人的明細和誰欠誰。</p>${waitP}</section>`;
+  const rows = moneyRows(), b = party.bal, tk = todayKey(), sum = k => rows.reduce((a, x) => a + (x.kind === 'spend' && x.day.startsWith(k) ? x.amount : 0), 0), now = sum(tk.slice(0, 7)), prev = sum(sameMonthBack(tk));
+  const ask = b && mn.ask === b;
+  const settle = !b ? '' : ask ? `<p class="hint">${b > 0 ? `${pn}把 NT$${fmt(b)} 還你了嗎？` : `你把 NT$${fmt(-b)} 還給${pn}了嗎？`}按下去只是記錄，不會真的轉帳。</p><div class="btns"><button class="btn btn-brass" data-act="mnsettle">還了，結清</button><button class="btn btn-ghost" data-act="mncancel">先不要</button></div>`
+    : `<div class="btns"><button class="btn btn-ghost" data-act="mnask">結清</button></div>`;
+  const byId = new Map(state.events.map(e => [e.id, e]));
+  const row = x => {
+    const mine = x.author === me, iPaid = x.payer === me, who = iPaid ? '你' : pn, them = iPaid ? pn : '你', my = moneyMine(x), del = mine ? `<button class="btn-x" data-act="mndel" data-id="${esc(x.id)}" aria-label="刪除這筆" title="刪除">×</button>` : '<span></span>';
+    if (x.kind === 'settle') return `<li><span class="i" aria-hidden="true">🤝</span><div class="spe"><b>結清</b><small>${dayLabel(x.day)}・${who}還給${them}</small></div><span class="rw">${fmt(x.amount)}</span>${del}</li>`;
+    const how = !x.owed ? `${who}請客` : x.owed === Math.floor(x.amount / 2) ? `${who}付，各半` : `${who}付，${them}分攤 ${fmt(x.owed)}`, copy = !mine && my > 0 ? byId.get('sx-' + x.id) : null;
+    const act = mine || !my ? '' : copy ? copy.src === my ? '<small>✓ 已記進我的帳</small>' : `<button class="mini" data-act="mncopy" data-id="${esc(x.id)}">金額改了，更新成 ${fmt(my)}</button>` : `<button class="mini" data-act="mncopy" data-id="${esc(x.id)}">把我的 ${fmt(my)} 記進我的帳</button>`;
+    const text = `<b>${ECATS[x.cat][1]}${x.note ? `・${esc(x.note)}` : ''}</b><small>${dayLabel(x.day)}・${how}</small>`;
+    return `<li><span class="i" aria-hidden="true">${ECATS[x.cat][0]}</span>${mine && byId.has(x.entry) ? `<button class="spe" data-act="spedit" data-from="us" data-id="${esc(x.entry)}">${text}</button>` : `<div class="spe">${text}${act}</div>`}<span class="rw">${fmt(x.amount)}</span>${del}</li>`;
+  };
+  return `<section class="panel couplep" id="moneyp">${head}
+    <div class="mnbal">${b ? `<span>${moneyBalText(b, pn)}</span><b class="num">NT$${fmt(Math.abs(b))}</b>` : '<span>現在互不相欠</span>'}<small>這個月一起花了 NT$${fmt(now)}${prev ? `，上個月 NT$${fmt(prev)}` : ''}</small></div>${settle}${waitP}
+    ${rows.length ? `<ul class="log splog mnlog">${rows.slice(0, mn.more).map(row).join('')}</ul>${rows.length > mn.more ? '<div class="btns" style="margin-top:10px"><button class="btn btn-ghost" data-act="mnmore">顯示更多</button></div>' : `<p class="hint">這裡列最近 ${MONEY.months} 個月的；誰欠誰會算全部的。</p>`}`
+      : `<p class="hint">記帳時打開「兩個人的花費」，就會出現在兩個人的畫面上，也會算好誰欠誰。沒打開的只有自己看得到。</p>`}</section>`;
+}
+const sameMonthBack = k => { const [y, m] = k.split('-').map(Number), d = new Date(y, m - 2, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+async function moneySettle(btn) {
+  const shown = mn.ask; if (!canSplit() || !shown) return; if (btn) btn.disabled = true;
+  try {
+    const raw = party.raw, me = myUid(), p = partner().uid;
+    await moneyPush(); await moneyPull(raw); applyParty(raw);   // 先拿最新的：兩個人同時按，或剛好又記了一筆
+    mn.ask = null;
+    if (moneyPending()) toast('還有花費沒傳出去，等一下再結清。');
+    else if (party.bal !== shown) toast(party.bal ? '金額剛剛變了，看一下再結清。' : '已經結清了。');
+    else {
+      const b = party.bal, amount = Math.min(Math.abs(b), EXPENSE.max);
+      await partyApi.moneyPut([{ party_id: party.info.id, entry_id: uid('st'), kind: 'settle', day: todayKey(), payer: b > 0 ? p : me, other: b > 0 ? me : p, amount, owed: amount, cat: null, note: '' }]);
+      toast('🤝 結清了。'); chime('quest'); haptic('success'); await moneySync();
+    }
+  } catch (e) { toast(`還沒結清：${esc(partyErr(e))}`); }
+  render();
+}
+// 把另一半記的那筆，自己分攤的部分記進自己的帳（id 固定，按兩次、換裝置都不會重複）
+function moneyCopy(id) {
+  const x = (party.money || []).find(r => r.id === id), my = x ? moneyMine(x) : 0; if (!x || !my) return;
+  const eid = 'sx-' + x.id, old = state.events.find(e => e.id === eid), ev = { id: eid, type: 'expense', ts: old ? old.ts : nowISO(), day: x.day, amount: my, cat: x.cat, ...(x.note ? { note: x.note } : {}), src: my, ...(old ? { editedAt: nowISO() } : {}) };
+  if (!validEvent(ev)) { toast('資料格式不對，沒有存。'); return; }
+  if (old) state.events[state.events.indexOf(old)] = ev; else { state.deleted = state.deleted.filter(d => d !== eid); state.events.push(ev); }
+  commit(); const r = compute().per[eid]; toast(`記進你的帳了：${esc(eventTitle(ev))}${!old && r?.xp ? `，+${r.xp} XP、+${r.coins} 代幣` : ''}。`);
+}
+async function moneyDrop(id) {
+  const me = myUid(), x = (party.money || []).find(r => r.id === id && r.author === me); if (!x) return;
+  if (state.events.some(e => e.id === x.entry)) { removeEvent(x.entry); return; }   // 自己的記帳也一起刪，可以復原
+  const row = { party_id: party.info.id, entry_id: x.entry, kind: x.kind, day: x.day, payer: x.payer, other: x.other, amount: x.amount, owed: x.owed, cat: x.kind === 'settle' ? null : x.cat, note: x.note };
+  try { await partyApi.moneyDel(me, x.entry); await moneySync(); toast(x.kind === 'settle' ? '刪掉這次結清了。' : '刪掉了。', { label: '復原', fn: () => partyApi.moneyPut([row]).then(moneySync, e => toast(esc(partyErr(e)))) }); }
+  catch (e) { toast(esc(partyErr(e))); }
 }
 
 /* ---------- 情侶隊：一起看的片、想一起看的片單（build 24，sync/party-v5.sql） ----------
@@ -5586,6 +5728,11 @@ const partyApi = {   // 測試時可以在 Console 換成假資料：window.__go
   listPull: () => sbRest(`goal_watchlist?select=id,added_by,media,tmdb,title,year,poster,created_at&order=created_at.desc&limit=${WATCH.list}`),
   listAdd: row => sbRest('goal_watchlist', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(row) }),
   listDel: id => sbRest(`goal_watchlist?id=eq.${id}`, { method: 'DELETE' }),
+  // build 41（sync/party-v6.sql）我們的帳
+  moneyPull: from => sbRest(`goal_shared_expenses?select=id,author,entry_id,kind,day,payer,other,amount,owed,cat,note,created_at&day=gte.${from}&order=day.desc,created_at.desc&limit=1000`),
+  moneyBal: () => sbRest('rpc/goal_shared_balance', { method: 'POST', body: '{}' }),
+  moneyPut: rows => sbRest('goal_shared_expenses?on_conflict=author,entry_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(rows) }),
+  moneyDel: (me, entry) => sbRest(`goal_shared_expenses?author=eq.${me}&entry_id=eq.${encodeURIComponent(entry)}`, { method: 'DELETE' }),
 };
 const PARTY_ERR = { already_in_party: '你已經在一個隊伍裡了', party_not_found: '找不到這個邀請碼', party_full: '這個隊伍已經滿了（朋友隊 4 人、情侶隊 2 人）',
   too_many_for_couple: '隊伍超過 2 個人，不能改成情侶隊', bad_kind: '隊伍類型不對', bad_since: '日期不對（不能是未來）',
@@ -5619,6 +5766,10 @@ const validWatchTitle = t => t && typeof t === 'object' && uuidOk(t.user_id) && 
 const validWatchRow = t => { const v = validWatchTitle(t); return v && { ...v, rating: wIntOk(t.rating, 1, 10) ? t.rating : null, review: cut(t.review, WATCH.maxLen) }; };
 const validWatchItem = x => x && typeof x === 'object' && uuidOk(x.id) && uuidOk(x.added_by) && (x.media === 'movie' || x.media === 'tv') && wIntOk(x.tmdb, 1, 999999999) && cut(x.title, WATCH.titleLen) && isoOk(x.created_at)
   ? { id: x.id.toLowerCase(), by: x.added_by, media: x.media, tmdb: x.tmdb, title: cut(x.title, WATCH.titleLen), year: wIntOk(x.year, 1870, 2100) ? x.year : null, poster: posterOk(x.poster) ? x.poster : null, at: x.created_at } : null;
+// 我們的帳（build 41）：備註是別人寫的字，畫面上一律 esc()；不認識的分類當成「其他」
+const validMoney = x => x && typeof x === 'object' && uuidOk(x.id) && uuidOk(x.author) && uuidOk(x.payer) && uuidOk(x.other) && x.payer !== x.other && typeof x.entry_id === 'string' && x.entry_id.length <= 60 && safeKey(x.entry_id) === x.entry_id
+  && (x.kind === 'spend' || x.kind === 'settle') && dayOk(x.day) && wIntOk(x.amount, 1, EXPENSE.max) && wIntOk(x.owed, 0, x.amount) && isoOk(x.created_at)
+  ? { id: x.id.toLowerCase(), author: x.author, entry: x.entry_id, kind: x.kind, day: x.day, payer: x.payer, other: x.other, amount: x.amount, owed: x.owed, cat: Object.hasOwn(ECATS, x.cat || '') ? x.cat : 'other', note: cut(x.note, EXPENSE.noteLen), at: x.created_at } : null;
 function isCouple() { return !!(party.info && party.v4 && party.kind === 'couple'); }
 function partner() { const me = myUid(); return party.members.find(m => m.uid !== me) || null; }
 function partyCap() { return isCouple() ? COUPLE.size : PARTY.size; }
@@ -5653,10 +5804,12 @@ function applyParty(raw) {   // raw 是雲端原樣的資料（也存在 localSt
   party.replies = listOf(raw.replies, validReply).sort((a, b) => tms(a.at) - tms(b.at)); party.answers = listOf(raw.answers, validAnswer);
   party.shared = new Set(listOf(raw.myShared, x => x && typeof x.entry_id === 'string' && safeKey(x.entry_id) === x.entry_id ? x.entry_id : null));
   party.v5 = party.v4 && raw.v5 === true; party.wTitles = listOf(raw.wTitles, validWatchTitle); party.wRows = listOf(raw.wRows, validWatchRow); party.wList = listOf(raw.wList, validWatchItem);
+  party.v6 = party.v4 && raw.v6 === true; party.money = party.v6 && Array.isArray(raw.money) ? listOf(raw.money, validMoney) : null;
+  const bal = Array.isArray(raw.bal) ? raw.bal.find(x => x && x.other === partner()?.uid)?.balance : null; party.bal = party.v6 && Number.isSafeInteger(bal) ? bal : null;
   party.raw = raw;
 }
-// 對方分享的日記、回覆、每日一問的答案、一起看的心得只放在記憶體，不存進 localStorage
-function saveParty() { const { exchange, replies, answers, wRows, deep, ...keep } = party.raw || {}; lsSet(PARTY_LS, JSON.stringify({ owner: myUid(), status: party.status, raw: keep })); }
+// 對方分享的日記、回覆、每日一問的答案、一起看的心得、我們的帳只放在記憶體，不存進 localStorage
+function saveParty() { const { exchange, replies, answers, wRows, deep, money, bal, ...keep } = party.raw || {}; lsSet(PARTY_LS, JSON.stringify({ owner: myUid(), status: party.status, raw: keep })); }
 function loadParty() {
   let o = null; try { o = JSON.parse(lsGet(PARTY_LS)); } catch (e) { /* ignore */ }
   if (!o || !myUid() || o.owner !== myUid()) return;
@@ -5707,6 +5860,7 @@ async function syncParty() {
     }
     applyParty(raw); party.status = party.info ? 'in' : 'none'; party.error = '';
     if (party.info && party.v2 && await syncWitness(me)) { raw.witness = await partyApi.pullWitness(addDays(tk, -21)); applyParty(raw); }
+    if (canSplit()) { try { if (await moneyPush()) { await moneyPull(raw); applyParty(raw); } } catch (e) { console.warn('money', e); } }   // 離線時記的補傳
     saveParty();
     if (party.info) { ingestCheers(me); grantPartyReward(me); grantPartyQuest(me); if (party.v2) { ingestGifts(me); ingestVerdicts(me); noticeNudges(me); } if (party.v3) { groupTick(); groupPollSet(); } }
   } catch (e) {
@@ -5727,6 +5881,8 @@ async function pullCouple(raw, me, tk) {
   // build 24 的資料表：還沒執行 party-v5.sql 時略過，一起看的片和片單自動隱藏
   try { [raw.wTitles, raw.wRows, raw.wList] = await Promise.all([partyApi.watchTitles(), partyApi.watchPull(deep ? COUPLE.deep : WATCH.pull), partyApi.listPull()]); raw.v5 = true; }
   catch (e) { if (!partyMissing(e) && e.code !== '42703') throw e; raw.v5 = false; }
+  // build 41 的資料表：還沒執行 party-v6.sql 時略過，「兩個人的花費」自動隱藏
+  try { await moneyPull(raw); } catch (e) { if (!partyMissing(e) && e.code !== '42703') throw e; raw.v6 = false; }
   raw.deep = deep;
 }
 // 收到的加油變成本機的 cheer 事件；id 固定，換裝置或重複拉取都不會重複入帳
@@ -6494,6 +6650,14 @@ document.addEventListener('click', e => {
   else if (act === 'tlj') { Object.assign(jf, { day: t.dataset.day, tag: '', month: monthsAgo(t.dataset.day), view: 'mine' }); goTab('journal'); }
   else if (act === 'tle') { Object.assign(sf, { month: monthsAgo(t.dataset.day), cat: '', more: 31 }); goTab('spend'); }
   else if (act === 'spedit') spOpen({ id });
+  else if (act === 'mnnew') spOpen({ split: true });
+  else if (act === 'mngo') { goTab('spend'); $('#moneyp')?.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' }); }
+  else if (act === 'mnask') { mn.ask = party.bal; render(); }
+  else if (act === 'mncancel') { mn.ask = null; render(); }
+  else if (act === 'mnsettle') moneySettle(t);
+  else if (act === 'mncopy') moneyCopy(id);
+  else if (act === 'mndel') moneyDrop(id);
+  else if (act === 'mnmore') { mn.more += MONEY.more; render(); }
   else if (act === 'spcat') { sf.cat = sf.cat === t.dataset.k ? '' : t.dataset.k; sf.more = EXPENSE.more; render(); }
   else if (act === 'spmon') { sf.month = Math.max(0, sf.month + Number(t.dataset.d)); sf.cat = ''; sf.more = EXPENSE.more; render(); }
   else if (act === 'spmore') { sf.more += EXPENSE.more; render(); }
@@ -6571,7 +6735,7 @@ document.addEventListener('click', e => {
   else if (act === 'preportimg') partyReportImage().catch(err => toast('圖片做不出來：' + esc(err.message)));
   else if (act === 'partycopy') { const code = party.info?.code || ''; (navigator.clipboard ? navigator.clipboard.writeText(code) : Promise.reject()).then(() => toast('已複製邀請碼'), () => toast(`邀請碼：${esc(code)}`)); }
   else if (act === 'partyleave') {
-    if (Date.now() - party.leaveArm >= 4000) { party.leaveArm = Date.now(); render(); toast(`退出後會失去本週的共同 Boss 進度${isCouple() ? '，分享給另一半的交換日記和每日一問的答案也會收回' : ''}。4 秒內再按一次就退出。`); setTimeout(() => { if (tab === 'settings') render(); }, 4100); return; }
+    if (Date.now() - party.leaveArm >= 4000) { party.leaveArm = Date.now(); render(); toast(`退出後會失去本週的共同 Boss 進度${isCouple() ? '，分享給另一半的交換日記和每日一問的答案也會收回' : ''}${canSplit() ? `，你記的共同花費會從「我們的帳」刪掉${party.bal ? `（現在${moneyBalText(party.bal, esc(partner().name))} NT$${fmt(Math.abs(party.bal))}，建議先結清）` : ''}` : ''}。4 秒內再按一次就退出。`); setTimeout(() => { if (tab === 'settings') render(); }, 4100); return; }
     party.leaveArm = 0;
     partyAction(async () => { await partyApi.leave(myUid()); applyParty(null); party.status = 'none'; saveParty(); }, '已退出隊伍');
   }
@@ -6751,6 +6915,7 @@ document.addEventListener('input', e => {
   if (e.target.closest && e.target.closest('.xreply')) { cpUI.drafts[e.target.closest('.xreply').dataset.entry] = e.target.value; return; }
   if (e.target.closest && e.target.closest('#jwform')) { jwInput(); return; }
   if (e.target.closest && e.target.closest('#wwform')) { wwCount(); return; }
+  if (e.target.closest && e.target.closest('#spform')) { spPrev(); return; }
   if (e.target.id === 'srq') { clearTimeout(sr.timer); sr.more = SR_MORE; sr.timer = setTimeout(srRun, 160); return; }
   if (e.target.id === 'pq') { pf.q = e.target.value; const ul = $('#plist'); if (ul) ul.innerHTML = problemRows(compute()); }
 });
