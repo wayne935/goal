@@ -1,0 +1,1 @@
+package com.getcapacitor; public class JSObject extends org.json.JSONObject { public static JSObject fromJSONObject(org.json.JSONObject o) throws org.json.JSONException { return null; } @Override public JSObject put(String k, Object v){return this;} @Override public JSObject put(String k, boolean v){return this;} @Override public JSObject put(String k, int v){return this;} }

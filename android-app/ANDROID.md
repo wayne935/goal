@@ -58,3 +58,8 @@
 | `android/app/src/main/java/com/wayne/goal/LockActivity.java` | 鎖定畫面、緊急解鎖、深呼吸放行 |
 | `android/app/src/main/java/com/wayne/goal/GuardReceiver.java` | 專注結束、晚上提醒、宵禁的鬧鐘；開機後重新排程 |
 | `android/app/src/main/java/com/wayne/goal/HealthBridge.java` | 讀 Health Connect（步數、運動、睡眠） |
+
+## 有人找你時通知（NATIVE_VERSION 7，要重新建置一次）
+- App 沒打開時，大約每 20 分鐘看一次有沒有人戳你、加油、留言、送禮、分享或回覆日記，有就跳通知。半夜 0 點到 8 點不檢查，早上一次說完。
+- 要先允許通知；不想收的話在「設定 → 鎖機與自動紀錄 → 有人找你時通知」關掉。
+- 試試看：請對方戳你一下，把 App 滑掉等 20～30 分鐘。沒跳的話，到手機「設定 → 應用程式 → Goal → 電池」選「不受限制」再試一次。

@@ -37,6 +37,7 @@ public class GoalWidgetPlugin extends Plugin {
     public void setSession(PluginCall call) {
         JSObject s = call.getObject("session", null);
         GoalStore.setSession(getContext(), s);
+        GuardState.scheduleAll(getContext());   // 登入後開始、登出後停止檢查有沒有人找你
         call.resolve();
     }
 
@@ -218,6 +219,13 @@ public class GoalWidgetPlugin extends Plugin {
     @PluginMethod
     public void requestNotify(PluginCall call) {
         if (Build.VERSION.SDK_INT >= 33 && getActivity() != null) getActivity().requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 4101);
+        call.resolve();
+    }
+
+    /** 網頁已經顯示到這個時間（雲端時間）的戳一下、留言、日記：不用再通知。 */
+    @PluginMethod
+    public void inboxSeen(PluginCall call) {
+        Inbox.seen(getContext(), call.getString("at", ""));
         call.resolve();
     }
 
