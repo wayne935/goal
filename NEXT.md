@@ -1,6 +1,6 @@
 # 接下來要實作的事
 
-> 更新：2026-12-29　｜　目前網頁 build 42，原生 NATIVE_VERSION 6（`version.json` 的 minNative 6）
+> 更新：2026-12-29　｜　目前網頁 build 43，原生 NATIVE_VERSION 6（`version.json` 的 minNative 6）
 > 先讀 `CLAUDE.md`（架構、發佈規則、測試方法）。設計理由與研究依據在 `PLAN.md` 第 8 節。
 
 ## 目前狀態
@@ -88,6 +88,9 @@
 - **build 30「今天」頁瘦身（2026-12-29）**：`fold()` / `foldOpen()` / `FOLDS`、今天的紀錄先顯示 3 筆（`LOG_SHORT`）、手機打卡格圖示和名字同一行。測試 `node sync/test/today-test.mjs`。
   - 已知取捨：每台裝置各自記哪幾塊打開；沒有移除任何功能，也沒有改面板順序。
 
+- **build 43 日記照片（2026-12-29，PLAN 12.2）**：`PHOTO`、`phAdd()`、`phSend()`、`phSweep()`、`phShare()`、`phView()`、`phZip()`；測試 `node sync/test/photo-test.mjs`、`bash sync/test/run-party-v7-test.sh`。
+  - 🙋 使用者要做：在 Supabase SQL Editor 執行 `sync/party-v7.sql`，再在手機上從相簿選一張照片試試（選檔畫面、真的 Storage 都還沒在實機測過）。
+  - 已知取捨：App 裡不能「下載全部照片」（WebView 不能存檔），要用電腦瀏覽器；用舊版 App 刪日記時，雲端會留下加密的照片檔。
 - **build 42 小優化（2026-12-29，PLAN 12.3 的簡化清單）**：`mergeCloudRows()` 分得出原生端晚到的上傳（`NATIVE_SRC`、`undoAt`）、`contractNudge()` 取代週一的整塊表單、`codeTab()`。
 - **build 41 情侶一起記帳（2026-12-29，使用者選的）**：`moneyPanel()`、`moneyPush()`、`moneySettle()`、`moneyCopy()`；測試 `node sync/test/couple-money-test.mjs`、`bash sync/test/run-party-v6-test.sh`。
   - ✅ 使用者已執行 `sync/party-v6.sql`（2026-12-29），兩支手機的測試還沒回報。沒執行時整個功能不顯示，其他照常。
