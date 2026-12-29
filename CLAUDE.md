@@ -50,6 +50,8 @@
 
 - **第一次使用的引導（build 33）**：`introStep()` 只看紀錄和設定是不是全新的，登入的人要等第一次完整同步（`state.sync.fullAt`）才判斷；不能用 `metaAt` 判斷（第一次同步會自己填）。進度在 `state.seen.intro`。每日任務和每週目標包不包含解題看 `settings.codeDays`（`[{ d, on, i }]`，從那一天起生效），一律用 `codeOn(day)`、`codeWeek(wk)` 判斷、`setCode()` 修改；習慣一律用 `dropHabit()` 刪，任務用 `hadHabit(id, day)` 判斷（`settings.goneHabits`）。會影響任務的設定都要這樣記日期，不然以前拿到的獎勵和寶箱會變。
 
+- **好幾天沒來（build 45）**：`welcomeNote()` 在 `AWAY.min` 天沒紀錄時出現（登入的人要等 `levelReady`），出現時不要再放別的催促提示；語氣不提「斷了」「漏了幾天」。`nudgesToMe(tk, S)` 算上次有紀錄之後收到的全部。通知權限沒開由 `notifyNote()` 提醒。原生端有 `guard.status.inbox` 才會背景檢查隊伍消息，網頁用 `inboxSeen()` 告訴它看到哪裡；新增會通知的東西時兩邊都要改。
+
 - **搜尋（build 32）**：`srOpen()` 借用 `wwShell()`（class 加 `srv`），`srEntries()` 每次從 `state.events` 現找；關鍵字和解密後的日記不能存進 localStorage 或傳出去，標示找到的字一律用 `srMark()`（裡面有 `esc()`）。新增有文字的事件類型時，確認 `eventTitle()`、`note` 或 `review` 找得到。
 
 - **我們的時間軸（build 29）**：`viewCoupleLife()`、`coupleIndex()`、`coupleCard()` 只能讀 `party` 物件（雲端上兩個人都讀得到的），**不能讀 `state.events`**，私人日記、記帳、沒分享的影劇才不會混進來。每日一問和一起看的片要兩個人都有才放進去（RLS 之外再擋一次）。以前的資料只在 `cpDeep()` 時拉（`party.raw.deep`），只放記憶體。測試 `node sync/test/couple-life-test.mjs`。
@@ -85,6 +87,7 @@
 - 測簡單模式：`node sync/test/simple-test.mjs`。
 - 測 10 秒日記：`node sync/test/quick-diary-test.mjs`。
 - 測日記照片：`node sync/test/photo-test.mjs`（兩個帳號、假的 Storage，約 1 分鐘）；權限 `bash sync/test/run-party-v7-test.sh`。
+- 測好幾天沒來、通知提示：`node sync/test/away-test.mjs`。
 - 測搜尋：`node sync/test/search-test.mjs`。
 - 測任務獎勵不會回頭變少：`node sync/test/quest-test.mjs`。
 - 測第一次使用的引導（新的人、舊使用者、新裝置登入）：`node sync/test/intro-test.mjs`。

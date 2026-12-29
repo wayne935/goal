@@ -1212,7 +1212,7 @@ if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw
    ========================================================= */
 /* 版本號：每次修改這個檔案都要 +1，並同步更新 version.json 的 build。
    Android App 會比對這個數字，有新版就自動下載。 */
-const APP_BUILD = 44;
+const APP_BUILD = 45;
 const LS_KEY = 'goal.v1';
 const TAB_KEY = 'goal.tab';
 /* 手機底部只放 5 個分頁：日記、影劇、徽章牆、紀錄、設定收進「我的」，頁面上方有子分頁 */
@@ -1350,6 +1350,7 @@ const sbossOf = n => SBOSS.roster[(n - 1) % SBOSS.roster.length];
 const sbossDayDmg = (d, weak) => Object.entries(d.catXp).reduce((t, [c, x]) => t + (x >= SBOSS.catMin ? (c === weak ? SBOSS.weakDmg : SBOSS.dmg) : 0), 0) + (d.questDone ? SBOSS.questDmg : 0);
 const seasonNo = k => k < SEASON.anchor ? 0 : Math.floor(daysBetween(SEASON.anchor, k) / SEASON.days) + 1;
 const seasonStart = n => addDays(SEASON.anchor, SEASON.days * (n - 1));
+const AWAY = { min: 3, skip: 30 };   // 幾天沒紀錄算「好久不見」；按掉「打開通知」後幾天內不再提醒
 const COMEBACK = { mult: 1.5, days: 3, minRun: 3 };   // 連續 3 天以上斷掉後，回來的 3 天 XP ×1.5（只加 XP）
 const COSMETICS = [
   { id: 'felt',     name: '撞球綠',     price: 0,   colors: ['#24473d', '#183129', '#2f5a4d', '#376657'] },
@@ -1390,7 +1391,7 @@ const LOG_MODES = [['manual', '用按的'], ['focus', '只能鎖機'], ['both', 
 const GUARD_DEFAULT = { allow: [], distract: [], labels: {},
   gate: { passes: 3, minutes: 10, breath: 10, strict: false, extraCost: 30 },
   curfew: { on: false, start: '01:00', end: '07:00', habit: 'bedtime', since: 0 },
-  reminder: { on: true, time: '21:30' },
+  reminder: { on: true, time: '21:30' }, social: { on: true },
   health: { on: false, since: 0, exerciseMin: 20, exerciseHabit: 'exercise', sleepHours: 7, sleepHabit: 'sleep', steps: 8000, stepsHabit: 'walk' } };
 const logMode = h => (h && h.log) || 'manual';
 const unitMin = h => (h && h.unitMin) || 25;
@@ -2402,12 +2403,12 @@ function validGuard(g) {
   const pk = a => Array.isArray(a) ? [...new Set(a.filter(pkgOk))].slice(0, 80) : [];
   const labels = {};
   if (g.labels && typeof g.labels === 'object') for (const [k, v] of Object.entries(g.labels).slice(0, 300)) if (pkgOk(k)) labels[k] = cut(v, 40);
-  const ga = g.gate || {}, cf = g.curfew || {}, rm = g.reminder || {}, he = g.health || {}, D = GUARD_DEFAULT;
+  const ga = g.gate || {}, cf = g.curfew || {}, rm = g.reminder || {}, so = g.social || {}, he = g.health || {}, D = GUARD_DEFAULT;
   const r = (v, lo, hi, d) => Math.round(num(v, lo, hi, d));
   return { allow: pk(g.allow), distract: pk(g.distract), labels,
     gate: { passes: r(ga.passes, 0, 20, D.gate.passes), minutes: r(ga.minutes, 1, 60, D.gate.minutes), breath: r(ga.breath, 3, 60, D.gate.breath), strict: !!ga.strict, extraCost: r(ga.extraCost, 0, 1000, D.gate.extraCost) },
     curfew: { on: !!cf.on, start: hhmmOk(cf.start) ? cf.start : D.curfew.start, end: hhmmOk(cf.end) ? cf.end : D.curfew.end, habit: safeKey(cf.habit) || D.curfew.habit, since: r(cf.since, 0, 1e13, 0) },
-    reminder: { on: rm.on !== false, time: hhmmOk(rm.time) ? rm.time : D.reminder.time },
+    reminder: { on: rm.on !== false, time: hhmmOk(rm.time) ? rm.time : D.reminder.time }, social: { on: so.on !== false },
     health: { on: !!he.on, since: r(he.since, 0, 1e13, 0), exerciseMin: r(he.exerciseMin, 5, 240, D.health.exerciseMin), exerciseHabit: safeKey(he.exerciseHabit) || D.health.exerciseHabit,
       sleepHours: num(he.sleepHours, 3, 12, D.health.sleepHours), sleepHabit: safeKey(he.sleepHabit) || D.health.sleepHabit,
       steps: r(he.steps, 500, 50000, D.health.steps), stepsHabit: safeKey(he.stepsHabit) || D.health.stepsHabit } };
@@ -2780,6 +2781,34 @@ function introSave() {
   state.habits = structuredClone(pick); setCode(introSel.has('code!'), true); if (introSimple) state.settings.simple = todayKey();
   markSeen('intro', 1); touchMeta(); save(); render(); scrollTo({ top: 0 });
 }
+/* ---------- 好幾天沒來（build 45） ----------
+   不提「斷了」或「漏了幾天」：說東西都還在、不用補，再說這幾天誰找過你。登入的人要等第一次同步完才判斷，別台可能有紀錄。 */
+const lastActive = (S, tk) => Object.keys(S.days).filter(k => k < tk && S.days[k].any).sort().pop() || '';
+const awayDays = (S, tk) => { const k = S.days[tk]?.any || (cloud.session && !levelReady) ? '' : lastActive(S, tk); return k ? daysBetween(k, tk) : 0; };
+const nudgeNames = l => [...new Set(l.map(n => party.members.find(m => m.uid === n.from)?.name || '隊友'))].join('、');
+function welcomeNote(S, tk) {
+  const n = awayDays(S, tk); if (n < AWAY.min) return '';
+  const last = lastActive(S, tk), me = myUid(), since = x => dayKey(x.at) > last, on = cloud.session && party.info && party.v2;
+  const nz = on ? nudgesToMe(tk, S) : [], ch = on ? party.cheers.filter(c => c.to === me && since(c)) : [], ms = on ? party.msgs.filter(m => m.from !== me && since(m)) : [];
+  const did = [nz.length ? `${esc(nudgeNames(nz))} 戳了你 ${nz.length} 下` : '', ch.length ? `${esc(nudgeNames(ch))} 幫你加油 ${ch.length} 次` : '', ms.length ? `隊伍有 ${ms.length} 則新留言` : ''].filter(Boolean).join('，');
+  return `<div class="note"><span>👋 <b>好久不見！</b>上次紀錄是 ${n} 天前，等級、代幣和徽章都還在。不用補，今天記一件小事就好${S.comeback.pending ? `，接下來 ${COMEBACK.days} 天 XP ×${COMEBACK.mult}` : ''}。${did ? `<br>你不在的時候：${did}。` : ''}</span><span class="btns"><button class="btn btn-brass btn-sm" data-act="jwrite">寫寫近況</button></span></div>`;
+}
+// 手機的通知權限沒開，晚上提醒就跳不出來，而且以前只有設定頁看得到這件事
+const NOTIFY_ASK = 'goal.notifyAsk', NOTIFY_SKIP = 'goal.notifySkip';
+function notifyNote() {
+  const st = IS_NATIVE && guard.supported && guard.status, g = G(), skip = lsGet(NOTIFY_SKIP), social = !!(st && st.inbox && g.social.on);
+  if (!st || st.notify || !(g.reminder.on || social) || (dayOk(skip) && daysBetween(skip, todayKey()) < AWAY.skip)) return '';
+  return `<div class="note"><span>🔔 手機通知還沒打開，忘記的時候沒辦法提醒你。${g.reminder.on ? `打開後每天 ${esc(g.reminder.time)} 提醒一次，時間可以在設定改。` : ''}${social ? '有人找你時也會通知。' : ''}</span>
+    <span class="btns"><button class="btn btn-brass btn-sm" data-act="gnotify">打開</button><button class="btn-x" data-act="gnotifyskip" aria-label="先不要打開通知" title="先不要">×</button></span></div>`;
+}
+// 系統的詢問視窗被拒絕過就可能不再出現，所以第二次按直接帶去手機設定
+async function askNotify() {
+  const again = lsGet(NOTIFY_ASK) === '1'; lsSet(NOTIFY_ASK, '1');
+  if (again) { toast('在手機設定的「通知」把 Goal 打開'); nat('openAppSettings').catch(() => {}); return; }
+  nat('requestNotify').catch(() => {});
+  for (const s of [2, 3, 5]) { await new Promise(r => setTimeout(r, s * 1000)); await refreshGuard(); if (guard.status?.notify) { toast('🔔 通知打開了'); return; } }
+  if (!document.hidden) toast('通知還沒打開。沒有看到詢問視窗的話，再按一次會帶你去手機設定。');
+}
 function viewToday(S) {
   const tk = todayKey(), td = S.days[tk] || { xp: 0, coins: 0, habits: {} };
   const todays = state.events.filter(e => dayKey(e.ts) === tk).sort((a, b) => tms(b.ts) - tms(a.ts));
@@ -2802,11 +2831,11 @@ function viewToday(S) {
     : cb.start ? `<div class="note"><span>💪 回歸加成第 ${daysBetween(cb.start, tk) + 1} / ${COMEBACK.days} 天：今天的 XP ×${COMEBACK.mult}${td.comebackXp ? `（已多拿 <b class="num">${fmt(td.comebackXp)}</b>）` : ''}。</span></div>` : '';
   const chestNote = oldChests.length ? `<div class="note"><span>🎁 還有 ${oldChests.length} 個寶箱沒開（${CHEST.keepDays} 天內要開）。</span><span class="btns"><button class="btn btn-brass btn-sm" data-act="chest" data-day="${oldChests[oldChests.length - 1]}">開</button></span></div>` : '';
   const intro = introStep();   // 還沒開始用的人：先看引導，提示和契約晚點再出現
-  const nz = !td.any && cloud.session ? nudgesToMe(tk) : [], nzNames = [...new Set(nz.map(n => party.members.find(m => m.uid === n.from)?.name || '隊友'))];
-  const nudgeNote = nz.length ? `<div class="note"><span>👉 ${esc(nzNames.join('、'))} 戳了你一下：今天還沒有紀錄喔，做一件小事就好。</span></div>` : '';
+  const nz = cloud.session ? nudgesToMe(tk, S) : [], welcome = welcomeNote(S, tk);
+  const nudgeNote = nz.length ? `<div class="note"><span>👉 ${esc(nudgeNames(nz))} ${nz.every(n => n.day === tk) ? '戳了你一下：今天還沒有紀錄喔，做一件小事就好' : `前幾天戳了你${nz.length > 1 ? ` ${nz.length} 下` : '一下'}：不用補，今天做一件小事就好`}。</span></div>` : '';
   const boostMin = Math.ceil((S.boostUntil - Date.now()) / 60e3);
   const boostNote = boostMin > 0 ? `<div class="note"><span>⚡ 隊友送的雙倍 XP 還有 <b class="num">${boostMin}</b> 分鐘：打卡、解題、鎖機專注的 XP ×2。</span></div>` : '';
-  const notes = [...coupleNotes(tk), ...watchNotes(tk), boostNote, nudgeNote, cbNote, chestNote, reviewPanel(S, tk), contractNudge(S, tk), linkTip].filter(() => !intro).filter(x => x.startsWith('<div class="note')).join('');
+  const notes = [...coupleNotes(tk), ...watchNotes(tk), boostNote, ...(welcome ? [welcome] : [nudgeNote, cbNote]), notifyNote(), chestNote, reviewPanel(S, tk), welcome ? '' : contractNudge(S, tk), linkTip].filter(() => !intro).filter(x => x.startsWith('<div class="note')).join('');
   const review = guard.review ? reviewPanel(S, tk) : '';
   const ci = contractInfo(S, tk), contract = contractPanel(S, tk);
   const focusLive = IS_NATIVE && !!guard.status?.session, focus = focusPanel(S, tk);
@@ -6111,7 +6140,7 @@ async function syncParty() {
     if (party.info && party.v2 && await syncWitness(me)) { raw.witness = await partyApi.pullWitness(addDays(tk, -21)); applyParty(raw); }
     if (canSplit()) { try { if (await moneyPush()) { await moneyPull(raw); applyParty(raw); } } catch (e) { console.warn('money', e); } }   // 離線時記的補傳
     saveParty();
-    if (party.info) { ingestCheers(me); grantPartyReward(me); grantPartyQuest(me); if (party.v2) { ingestGifts(me); ingestVerdicts(me); noticeNudges(me); } if (party.v3) { groupTick(); groupPollSet(); } }
+    if (party.info) { ingestCheers(me); grantPartyReward(me); grantPartyQuest(me); if (party.v2) { ingestGifts(me); ingestVerdicts(me); noticeNudges(); inboxSeen(me); } if (party.v3) { groupTick(); groupPollSet(); } }
   } catch (e) {
     if (partyMissing(e)) { party.status = 'nosetup'; party.error = ''; }
     else { party.error = partyErr(e); if (party.status === 'off') party.status = 'error'; }
@@ -6192,12 +6221,20 @@ async function syncWitness(me) {
 }
 // 被戳：今天還沒紀錄時，「今天」頁有一行提示；第一次看到跳一次通知
 const NUDGE_SEEN = 'goal.nudgeSeen';
-const nudgesToMe = tk => party.v2 ? party.nudges.filter(n => n.to === myUid() && n.day === tk) : [];
-function noticeNudges(me) {
-  const tk = todayKey(), got = nudgesToMe(tk), seen = new Set((lsGet(NUDGE_SEEN) || '').split(',')), names = Object.fromEntries(party.members.map(m => [m.uid, m.name]));
+// 今天還沒紀錄時，上次有紀錄之後收到的都算（好幾天沒打開的人，前幾天的也要看得到）
+const nudgesToMe = (tk, S) => { if (!party.v2 || S.days[tk]?.any) return []; const me = myUid(), last = lastActive(S, tk); return party.nudges.filter(n => n.to === me && n.day > last); };
+function noticeNudges() {
+  const tk = todayKey(), got = nudgesToMe(tk, compute()), seen = new Set((lsGet(NUDGE_SEEN) || '').split(','));
   const fresh = got.filter(n => !seen.has(n.id)); if (!fresh.length) return;
   lsSet(NUDGE_SEEN, got.map(n => n.id).join(','));
-  if (!compute().days[tk]?.any) { toast(`<b>👉 ${esc(fresh.map(n => names[n.from] || '隊友').join('、'))} 戳了你一下</b><br><span class="dim">今天還沒有紀錄喔，做一件小事就好</span>`, null, 'ac'); haptic('tap'); }
+  toast(`<b>👉 ${esc(nudgeNames(fresh))} 戳了你一下</b><br><span class="dim">今天還沒有紀錄喔，做一件小事就好</span>`, null, 'ac'); haptic('tap');
+}
+// 在 App 裡已經看得到的，手機背景檢查就不要再跳通知（新版 App 才有 inbox）
+let inboxAt = '';
+function inboxSeen(me) {
+  if (!guard.status?.inbox || document.hidden) return;
+  const at = [...[...party.nudges, ...party.cheers, ...party.gifts].filter(x => x.to === me && x.id), ...party.msgs.filter(m => m.from !== me), ...[...party.exchange, ...party.replies].filter(x => x.author !== me)].map(x => x.at).sort().pop();
+  if (at && at !== inboxAt) nat('inboxSeen', { at }).then(() => { inboxAt = at; }).catch(() => {});
 }
 const joinedBy = (m, k) => !m.joined || dayKey(m.joined) <= k;   // 那天已經在隊伍裡
 const memberCats = (S, m, k) => {   // 自己用本機紀錄，隊友用雲端摘要；保護卡補的日子算沒有紀錄
@@ -6288,7 +6325,7 @@ async function sendCheer(to, btn, kind) {
 async function sendNudge(to, btn) {
   const m = party.members.find(x => x.uid === to); if (!m || !party.info || !party.v2) return;
   const tk = todayKey(); if (btn) btn.disabled = true;
-  try { await partyApi.nudge(party.info.id, to, tk); toast(`👉 戳了 ${esc(m.name)} 一下`); haptic('tap'); }
+  try { await partyApi.nudge(party.info.id, to, tk); toast(`👉 戳了 ${esc(m.name)} 一下，對方打開 Goal 就會看到`); haptic('tap'); }
   catch (e) { if (e.code !== '23505') { toast(esc(partyErr(e))); if (btn) btn.disabled = false; return; } toast('今天已經戳過他了'); }
   party.nudges.push({ id: '', from: myUid(), to, day: tk, at: nowISO() }); render();
 }
@@ -6518,7 +6555,7 @@ function pushGuard() {
   clearTimeout(guard.timer);
   guard.timer = setTimeout(() => {
     const S = compute(), g = G();
-    const config = { dayStartHour: state.settings.dayStartHour ?? 4, allow: g.allow, distract: g.distract, gate: g.gate, reminder: g.reminder,
+    const config = { dayStartHour: state.settings.dayStartHour ?? 4, allow: g.allow, distract: g.distract, gate: g.gate, reminder: g.reminder, social: g.social,
       curfew: { ...g.curfew, penalty: focusPenalty(FOCUS.curfewBase, S.focus.weekAborts + 1) }, coins: S.balance };
     const key = JSON.stringify(config); if (key === guard.pushed) return;
     nat('guardConfig', { config }).then(() => { guard.pushed = key; }).catch(e => console.warn('guard config', e));
@@ -6540,7 +6577,8 @@ async function handleLaunch() {
     if (r && (r.open === 'review' || r.open === 'focus')) {
       tab = 'today'; if (r.open === 'review') { guard.review = true; guard.reviewDay = 0; }
       render(); const el = $(r.open === 'review' ? '#review' : '#focus'); if (el) el.scrollIntoView({ block: 'start' });
-    }
+    } else if (r && r.open === 'exchange' && isCouple()) { cpUI.only = ''; jf.view = 'ex'; goTab('journal'); }
+    else if (r && (r.open === 'party' || r.open === 'exchange')) { goTab('today'); $('.partyp')?.scrollIntoView({ block: 'start' }); }
   } catch (e) { /* ignore */ }
 }
 
@@ -6715,6 +6753,8 @@ function guardSettingsHTML() {
     <div class="row">
       <label class="field" style="width:80px">提醒${sw('data-g="reminder.on"', g.reminder.on)}</label>
       <label class="field" style="width:120px">時間<input class="in num" type="time" data-g="reminder.time" value="${esc(g.reminder.time)}"></label></div>
+    ${st && st.inbox ? `<h3>有人找你時通知</h3><p class="hint">隊友或另一半戳你、加油、留言、送禮、分享或回覆日記時跳通知。大約每 20 分鐘檢查一次，半夜 0 點到 8 點不吵你；日記通知不會顯示內容。</p>
+    <div class="row"><label class="field" style="width:80px">通知${sw('data-g="social.on"', g.social.on)}</label></div>` : ''}
     <h3>Health Connect 自動記錄</h3><p class="hint">從手機（Pixel、手錶、健身 App）讀資料，達標就自動入帳。打開 App 時讀最近 ${FOCUS.healthDays} 天，只記開啟之後的。</p>
     <div class="row">
       <label class="field" style="width:80px">自動記錄${sw('data-g="health.on"', g.health.on)}</label>
@@ -6858,7 +6898,8 @@ document.addEventListener('click', e => {
   else if (act === 'fkeep') { guard.confirm = false; render(); }
   else if (act === 'gsettings') { e.preventDefault(); nat('openGuardSettings').catch(() => {}); }
   else if (act === 'gappinfo') { e.preventDefault(); nat('openAppSettings').catch(() => {}); }
-  else if (act === 'gnotify') { e.preventDefault(); nat('requestNotify').catch(() => {}); setTimeout(() => refreshGuard(), 3000); }
+  else if (act === 'gnotify') { e.preventDefault(); askNotify(); }
+  else if (act === 'gnotifyskip') { lsSet(NOTIFY_SKIP, todayKey()); render(); }
   else if (act === 'ghealth') { nat('healthRequest').catch(() => toast('這支手機沒有 Health Connect')); }
   else if (act === 'ghsync') syncHealth(true);
   else if (act === 'gpick') { guard.picker = t.dataset.t; guard.pickQ = ''; render(); const pk = $('.picker'); if (pk) pk.scrollIntoView({ block: 'nearest' }); }
@@ -7227,7 +7268,7 @@ function reveal() {
   // 第一次在這個裝置開啟時，把目前等級當作「已看過」，之後升級才播動畫
   if (!lsGet(LV_SEEN)) lsSet(LV_SEEN, compute().level);
   levelReady = true; checkUnlocks();
-  if (tab === 'today' && introStep()) render(QUIET);
+  if (tab === 'today' && (introStep() || awayDays(compute(), todayKey()) >= AWAY.min)) render(QUIET);
   checkAppUpdate(false);
 })();
 setInterval(() => { if (tab === 'today' && !document.hidden) renderHeader(compute()); }, 60000);
