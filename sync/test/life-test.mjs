@@ -14,7 +14,7 @@ const W = (id, d, title, x = {}) => ({ id, type: 'watch', ts: `${d}T22:00:00+08:
 const E = (id, d, amount, cat) => ({ id, type: 'expense', ts: `${d}T13:00:00+08:00`, day: d, amount, ...(cat ? { cat } : {}) });
 const events = [W('w1', '2026-11-28', '<img src=x onerror=alert(1)>'), H('h1', '2026-11-28', 'exercise'), H('h2', '2026-12-21', 'water'), E('e1', '2026-12-28', 0), E('e2', '2026-12-28', 120, 'food'), E('e3', '2026-11-28', 900, 'date'),
   H('h3', '2026-12-28', 'water'), H('h4', '2026-12-28', 'water'), ...Array.from({ length: 20 }, (_, i) => H('x' + i, `2026-10-${String(i + 5).padStart(2, '0')}`, 'bass'))];
-await ctx.addInitScript(s => { if (!localStorage.getItem('goal.v1')) { localStorage.setItem('goal.v1', s); localStorage.setItem('goal.meTab', 'journal'); } }, JSON.stringify({ events, settings: { hideLinkTip: true } }));
+await ctx.addInitScript(s => { if (!localStorage.getItem('goal.v1')) { localStorage.setItem('goal.v1', s); localStorage.setItem('goal.meTab', 'journal'); } }, JSON.stringify({ events, settings: { hideLinkTip: true }, seen: { code: 2 } }));
 const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto('http://localhost:8765/'); await p.waitForFunction(() => window.__goal && !booting);
 const clear = () => p.evaluate(() => closeCelebration(true)), shot = n => shots ? p.screenshot({ path: `${shots}/${n}.png`, fullPage: true }) : 0; await clear();
 ok('底部 5 個分頁', JSON.stringify(await p.locator('.tabs .tab:visible').allInnerTexts().then(a => a.map(x => x.replace(/\s/g, '').replace(/[^\u4e00-\u9fff]/g, '')))) === JSON.stringify(['今天', '生活', '惡習', '題單', '我的']));

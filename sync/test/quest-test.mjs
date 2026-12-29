@@ -9,11 +9,12 @@ const b = await chromium.launch(), errs = [], day0 = '2027-01-04';   // 週一
 async function open(settings, events = []) {
   const c = await b.newContext({ timezoneId: 'Asia/Taipei', reducedMotion: 'reduce', serviceWorkers: 'block' }); await c.clock.install({ time: new Date(`${day0}T12:00:00+08:00`) });
   await c.route('**/*', r => r.request().url() === 'http://localhost:8765/' ? r.fulfill({ contentType: 'text/html', body: html }) : r.abort());
-  await c.addInitScript(s => { if (!localStorage.getItem('goal.v1')) localStorage.setItem('goal.v1', s); }, JSON.stringify({ events, settings: { hideLinkTip: true, ...settings }, seedVersion: 3 }));
+  await c.addInitScript(s => { if (!localStorage.getItem('goal.v1')) localStorage.setItem('goal.v1', s); }, JSON.stringify({ events, settings: { hideLinkTip: true, ...settings }, seedVersion: 3, seen: { intro: 2, code: 2 } }));
   const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto('http://localhost:8765/'); await c.clock.runFor(8000); await p.waitForFunction(() => window.__goal && !booting && levelReady); 
   // 把某一天的每日任務（扣掉解題）做完、開寶箱；再補滿那週的習慣目標
   p.play = (k, lc) => p.evaluate(([k, lc]) => { const at = `${k}T12:00:00+08:00`, h = (id, n) => { for (let i = 0; i < n; i++) addEvent({ id: `${k}-${id}-${i}`, type: 'habit', habit: id, ts: at, source: 'manual' }); };
     for (const x of state.habits) h(x.id, x.dailyMax); addEvent({ id: 'j-' + k, type: 'journal', ts: at, day: k, words: 80, mood: 4, tags: [], enc: { k: 'k1', iv: 'A'.repeat(16), ct: 'B'.repeat(80) } });
+    addEvent({ id: 'e-' + k, type: 'expense', ts: at, day: k, amount: 0, note: '' });
     for (let i = 0; i < lc; i++) addEvent({ id: `${k}-lc${i}`, type: 'leetcode', ts: at, problem: { id: i + 1, slug: `p-${k}-${i}`, title: 'P', difficulty: 'easy', tags: [] }, verdict: 'accepted', source: 'manual', reviewer: 'manual' });
     if (compute().days[k].questDone) addEvent({ id: 'c-' + k, type: 'chest_open', ts: at, day: k }); save(); }, [k, lc]);
   p.go = async k => { await c.clock.setFixedTime(new Date(`${k}T12:00:00+08:00`)); };

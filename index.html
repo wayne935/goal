@@ -1212,7 +1212,7 @@ if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw
    ========================================================= */
 /* 版本號：每次修改這個檔案都要 +1，並同步更新 version.json 的 build。
    Android App 會比對這個數字，有新版就自動下載。 */
-const APP_BUILD = 45;
+const APP_BUILD = 46;
 const LS_KEY = 'goal.v1';
 const TAB_KEY = 'goal.tab';
 /* 手機底部只放 5 個分頁：日記、影劇、徽章牆、紀錄、設定收進「我的」，頁面上方有子分頁 */
@@ -1220,8 +1220,11 @@ const SKILL_SEEN = 'goal.skillSeen', SBOSS_SEEN = 'goal.sbossSeen';
 /* 手機底部放不下的分頁收成兩組，組裡的分頁變成頁面最上面的子分頁，記得上次看哪一個 */
 const GROUPS = [
   { name: '生活', icon: '🌿', ids: ['life', 'journal', 'watch', 'spend'], key: 'goal.lifeTab', def: 'life' },
-  { name: '我的', icon: '👤', get ids() { return codeTab() ? ['badges', 'shop', 'history', 'settings'] : ['badges', 'shop', 'problems', 'history', 'settings']; }, key: 'goal.meTab', def: 'badges' }];
-const codeTab = () => codeOn(todayKey()) || Object.keys(state.problems || {}).length > 0 || state.events.some(e => e.type === 'leetcode');   // 不寫題的人，手機底部不放題單（收進「我的」）
+  { name: '我的', icon: '👤', ids: ['badges', 'shop', 'history', 'settings'], key: 'goal.meTab', def: 'badges' }];
+/* 這個帳號有沒有在寫 LeetCode（build 46）：任務包含解題、有題單、或有解題紀錄。沒有的人看不到題單、記錄解題、程式徽章、AI 判題。只影響畫面，compute() 不能看它 */
+const codeTab = () => codeOn(todayKey()) || codeOn(addDays(todayKey(), 1)) || Object.keys(state.problems || {}).length > 0 || firstCodeDay() < '9999';
+/* 分類「研究」給不做研究的人看是「學習」 */
+const scholar = () => codeTab() || state.habits.some(h => SCHOLAR_IDS.includes(h.id));
 const groupOf = id => GROUPS.find(g => g.ids.includes(id));
 const groupTab = g => { const t = lsGet(g.key); return g.ids.includes(t) ? t : g.def; };
 function goTab(id) { if (document.querySelector('.srv')) wwClose(); tab = id; lsSet(TAB_KEY, id); const g = groupOf(id); if (g) lsSet(g.key, id); render(); scrollTo({ top: 0 }); }
@@ -1233,7 +1236,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const CATS = {
   code:     { name: '程式', color: 'var(--code)' },
   health:   { name: '健康', color: 'var(--health)' },
-  research: { name: '研究', color: 'var(--research)' },
+  research: { get name() { return scholar() ? '研究' : '學習'; }, color: 'var(--research)' },
   hobby:    { name: '興趣', color: 'var(--hobby)' },
   life:     { name: '生活', color: 'var(--life)' },
 };
@@ -1247,7 +1250,8 @@ const CUSTOM_CAP = { xp: 30, coins: 20 };
 /* 日記（build 22）：每天（日記的日期）第一篇滿 min 字給分、滿 long 字再加；補寫只有昨天給分。since 之後每日任務池才有寫日記 */
 const JOURNAL = { min: 50, long: 300, xp: 12, coins: 8, longXp: 8, longCoins: 4, maxLen: 5000, titleLen: 60, tags: 5, tagLen: 12, since: '2026-11-27', iter: 600000 };
 const MOODS = [null, ['😣', '很糟'], ['😕', '不太好'], ['😐', '普通'], ['🙂', '不錯'], ['😄', '很好']];
-const JTAGS = ['工作', '研究', '約會', '家人', '朋友', '運動', '練琴', '下棋', '電影', '美食', '旅行', '休息'];
+const JTAGS = ['工作', '研究', '約會', '家人', '朋友', '運動', '練琴', '下棋', '電影', '美食', '旅行', '休息'], JTAGS_PLAIN = ['家人', '朋友', '工作', '約會', '運動', '學習', '電影', '美食', '旅行', '購物', '身體', '休息'];
+const jTagsBase = () => scholar() ? JTAGS : JTAGS_PLAIN;
 /* 影劇心得（build 24）：獎勵給「寫心得」不給「看片」。心得滿 min 字給分；每部電影、影集的每一季只給一次，一天最多 daily 部；不算「有紀錄」 */
 const WATCH = { min: 30, xp: 10, coins: 6, daily: 3, maxLen: 3000, titleLen: 100, more: 30, pull: 100, list: 100 };
 
@@ -1256,6 +1260,7 @@ const EXPENSE = { xp: 4, coins: 3, max: 1e7, noteLen: 60, more: 14, budgetDays: 
 const ECATS = { food: ['🍱', '餐飲'], drink: ['🧋', '飲料點心'], move: ['🚌', '交通'], shop: ['🛍️', '購物'], fun: ['🎮', '娛樂'], daily: ['🧻', '生活用品'],
   home: ['🏠', '居住帳單'], health: ['💊', '醫療健康'], learn: ['📚', '學習'], date: ['💞', '約會'], other: ['📦', '其他'] };
 
+/* build 45 以前每個人一開始就有的 13 個（wayne 自己的習慣）。舊帳號、舊紀錄還是認得，新的人改用 START_HABITS */
 const DEFAULT_HABITS = [
   { id: 'exercise', name: '運動',            icon: '🏃', cat: 'health',   xp: 15, coins: 10, dailyMax: 2 },
   { id: 'water',    name: '喝一杯水',        icon: '💧', cat: 'health',   xp: 2,  coins: 1,  dailyMax: 8 },
@@ -1275,11 +1280,20 @@ const DEFAULT_HABITS = [
 /* 第一次使用的引導（build 33）：除了預設習慣，另外可以挑的 */
 const INTRO_HABITS = [
   { id: 'read',     name: '看書 20 分',     icon: '📖', cat: 'hobby', xp: 10, coins: 6, dailyMax: 2 },
+  { id: 'veggie',   name: '吃一份蔬菜水果', icon: '🥦', cat: 'health', xp: 5, coins: 3, dailyMax: 3 },
   { id: 'cook',     name: '自己煮一餐',     icon: '🍳', cat: 'life',  xp: 10, coins: 6, dailyMax: 2 },
-  { id: 'language', name: '學語言 15 分',   icon: '🗣️', cat: 'hobby', xp: 10, coins: 6, dailyMax: 2 },
   { id: 'family',   name: '跟家人朋友聊聊', icon: '☎️', cat: 'life',  xp: 8,  coins: 5, dailyMax: 1 },
+  { id: 'study',    name: '專心讀書或工作 25 分', icon: '📝', cat: 'research', xp: 12, coins: 8, dailyMax: 4 },
+  { id: 'language', name: '學語言 15 分',   icon: '🗣️', cat: 'research', xp: 10, coins: 6, dailyMax: 2 },
+  { id: 'music',    name: '練樂器或唱歌',   icon: '🎵', cat: 'hobby', xp: 10, coins: 6, dailyMax: 2 },
+  { id: 'craft',    name: '做喜歡的事 30 分', icon: '🎨', cat: 'hobby', xp: 10, coins: 6, dailyMax: 2 },
+  { id: 'calm',     name: '放空或冥想 10 分', icon: '🍃', cat: 'health', xp: 8, coins: 5, dailyMax: 1 },
 ];
 const INTRO_ON = ['exercise', 'water', 'sleep', 'walk', 'tidy', 'bedtime'];   // 先幫忙勾好的
+/* 新的人（沒登入、新帳號）一開始看到的（build 46）：只放大家都用得到的。id 都是 DEFAULT_HABITS 有的，登入舊帳號時才不會多出東西 */
+const START_HABITS = DEFAULT_HABITS.filter(h => INTRO_ON.includes(h.id)).map(h => h.id === 'bedtime' ? { ...h, name: '12 點前上床' } : h);
+const KNOWN_HABITS = [...DEFAULT_HABITS, ...INTRO_HABITS];   // 任務、每週目標、徽章會用到的
+const SCHOLAR_IDS = ['paper', 'write', 'experiment', 'chain'], NICHE_IDS = [...SCHOLAR_IDS, 'project', 'bass', 'chess'];   // 不是每個人都會做的
 const SEED_VERSION = 3;
 const RENAMED_HABITS = { write: ['寫作或實驗 25 分', '寫論文 25 分'] };
 const DEFAULT_REWARDS = [
@@ -1292,20 +1306,32 @@ const DEFAULT_REWARDS = [
   { id: 'r-open',  name: '開放世界遊戲兩小時', icon: '🗺️', cost: 280 },
   { id: 'r-gear',  name: '換一套新貝斯弦', icon: '🎸', cost: 600 },
 ];
+const START_REWARDS = [...DEFAULT_REWARDS.filter(r => ['r-drama', 'r-drink', 'r-meal', 'r-movie'].includes(r.id)),
+  { id: 'r-rest', name: '睡到自然醒',   icon: '🛌', cost: 150 },
+  { id: 'r-out',  name: '出門玩半天',   icon: '🧺', cost: 300 },
+];
 const TAG_EXTRA = { 'depth-first-search': 'DFS', 'breadth-first-search': 'BFS', 'binary-tree': '二元樹', 'union-find': '並查集', 'topological-sort': '拓撲排序', 'shortest-path': '最短路徑', 'math': '數學', 'bit-manipulation': '位元運算', 'matrix': '矩陣', 'sorting': '排序', 'prefix-sum': '前綴和', 'trie': '字典樹' };
 /* ---------- daily quests & weekly goals ---------- */
+/* 不寫 LeetCode 的人（build 46）：任務從 day 起是身體、充電、生活三件，每週目標從 week 起是有紀錄的天數 + 自己有的習慣。
+   只加在不寫題的日子、只從那天起，以前的日子和寫題的人的任務完全不變 */
+const PLAIN = { day: '2026-12-31', week: '2027-01-04' };
+const PLAIN_Q = ([need, text]) => ({ id: 'q_' + need, need, plain: true, text, ok: d => (d.habits[need] || 0) >= 1 });
+const bedName = () => habitAny('bedtime')?.name || '準時上床';
 const QUEST_POOL = {
   code: [ { id: 'q_lc1', text: '解 1 題 LeetCode', ok: d => d.lc >= 1 } ],
   body: [ { id: 'q_ex',    need: 'exercise', text: '運動一次',        ok: d => (d.habits.exercise || 0) >= 1 },
           { id: 'q_water', need: 'water',    text: '喝滿 8 杯水',      ok: d => (d.habits.water || 0) >= 8 },
           { id: 'q_walk',  need: 'walk',     text: '散步或伸展一次',   ok: d => (d.habits.walk || 0) >= 1 },
-          { id: 'q_bed',   need: 'bedtime',  text: '凌晨 1 點前上床',  ok: d => (d.habits.bedtime || 0) >= 1 } ],
+          { id: 'q_bed',   need: 'bedtime',  get text() { return bedName(); },  ok: d => (d.habits.bedtime || 0) >= 1 } ],
   mind: [ { id: 'q_paper', need: 'paper',      text: '讀 1 篇論文',        ok: d => (d.habits.paper || 0) >= 1 },
           { id: 'q_write', need: 'write',      text: '寫論文 2 個時段',    ok: d => (d.habits.write || 0) >= 2 },
           { id: 'q_exp',   need: 'experiment', text: '跑一次實驗或分析',   ok: d => (d.habits.experiment || 0) >= 1 },
           { id: 'q_bass',  need: 'bass',       text: '練一次貝斯',         ok: d => (d.habits.bass || 0) >= 1 },
           { id: 'q_chess', need: 'chess',      text: '下一盤棋或做戰術題', ok: d => (d.habits.chess || 0) >= 1 },
-          { id: 'q_journal', since: JOURNAL.since, text: `寫一篇日記（${JOURNAL.min} 字以上）`, ok: d => (d.journal || 0) >= 1 } ],
+          { id: 'q_journal', since: JOURNAL.since, text: `寫一篇日記（${JOURNAL.min} 字以上）`, ok: d => (d.journal || 0) >= 1 },
+          ...[['read', '看書一次'], ['study', '專心讀書或工作一次'], ['language', '練一次語言'], ['music', '練一次樂器或唱歌'], ['craft', '做一次喜歡的事']].map(PLAIN_Q) ],
+  life: [ { id: 'q_spend', text: '記一筆帳（沒花錢也可以記）', ok: d => !!d.spend },   // life 這一組只有不寫題的日子才有
+          ...[['tidy', '整理環境一次'], ['cook', '自己煮一餐'], ['family', '跟家人或朋友聊聊'], ['veggie', '吃一份蔬菜水果'], ['calm', '放空或冥想一次']].map(PLAIN_Q) ],
 };
 const QUEST_BONUS = { xp: 20, coins: 25 };
 const WEEK_GOALS = [
@@ -1313,6 +1339,11 @@ const WEEK_GOALS = [
   { id: 'w_ex',    text: '運動 3 次',    goal: 3, need: 'exercise', v: w => w.habits.exercise || 0 },
   { id: 'w_paper', text: '讀 3 篇論文',  goal: 3, need: 'paper',    v: w => w.habits.paper || 0 },
   { id: 'w_bass',  text: '練貝斯 3 次',  goal: 3, need: 'bass',     v: w => w.habits.bass || 0 },
+];
+const PLAIN_GOALS = [
+  { id: 'w_days', text: '5 天有紀錄', goal: 5, v: w => w.days },
+  ...[['read', '看書 3 次', 3], ['walk', '散步或伸展 3 次', 3], ['cook', '自己煮 2 次', 2], ['family', '跟家人朋友聊 2 次', 2], ['study', '專心讀書或工作 4 次', 4], ['language', '學語言 3 次', 3], ['music', '練樂器或唱歌 3 次', 3], ['craft', '做喜歡的事 2 次', 2]]
+    .map(([need, text, goal]) => ({ id: 'w_' + need, need, text, goal, v: w => w.habits[need] || 0 })),
 ];
 const WEEK_BONUS = { xp: 50, coins: 80 };
 /* ---------- 惡習 Boss ----------
@@ -1489,7 +1520,9 @@ function setSimple(on) {
   const S = compute(), act = S.contracts.filter(c => c.status === 'active').length, box = pendingChests(S, todayKey()).length;
   toast(on ? `<b>換成簡單模式</b><br><span class="dim">分數照算${act ? `；${act} 份進行中的契約會留在「今天」頁到結束` : ''}${box ? `；${box} 個還沒開的寶箱一樣可以開` : ''}。</span>` : '全部都顯示了，分數一直都有在算。');
 }
-const hadHabit = (id, day) => hasHabit(id) || day < (state.settings.goneHabits?.[id]?.d || ''), hadHabitWeek = (id, wk) => hasHabit(id) || wk < (state.settings.goneHabits?.[id]?.w || '');
+// h.since：登入舊帳號時從這台裝置帶過去的習慣，那天之前的任務不能算它（任務池變大會讓以前的任務換掉）
+const hadFrom = (id, k) => state.habits.some(h => h.id === id && !(k < h.since));
+const hadHabit = (id, day) => hadFrom(id, day) || day < (state.settings.goneHabits?.[id]?.d || ''), hadHabitWeek = (id, wk) => hadFrom(id, wk) || wk < (state.settings.goneHabits?.[id]?.w || '');
 /* 習慣以前的樣子（build 40）：settings.habitWas = { id: [{ t, xp, coins, dailyMax, cat, name, icon }] }，照時間排，每一筆管到 t 為止。
    改分數、上限、分類或刪掉習慣之前先記下來，那之前的打卡照當時的分數算；之後的照現在的，刪掉了就不計分。
    沒有記到的（build 40 以前改過、刪過的）照舊。 */
@@ -1508,19 +1541,24 @@ function validHabitWas(o) {
 }
 function dropHabit(i) {
   const h = state.habits[i]; if (!h) return; keepHabitWas(h, true);
-  if (DEFAULT_HABITS.some(x => x.id === h.id)) {   // 任務只會用到預設習慣。今天、這週已經完成的不動，從明天、下週起
+  if (KNOWN_HABITS.some(x => x.id === h.id)) {   // 任務只會用到預設習慣和引導裡的。今天、這週已經完成的不動，從明天、下週起
     const S = compute(), tk = todayKey(), wk = weekStart(tk);
     state.settings.goneHabits = { ...state.settings.goneHabits, [h.id]: { d: S.days[tk]?.questDone ? addDays(tk, 1) : tk, w: S.weeks[wk]?.done ? addDays(wk, 7) : wk } };
   }
   state.habits.splice(i, 1);
 }
 function questsFor(key) {
-  return ['code', 'body', 'mind'].filter(slot => slot !== 'code' || codeOn(key)).map(slot => {
-    const pool = QUEST_POOL[slot].filter(q => (!q.need || hadHabit(q.need, key)) && (!q.since || key >= q.since));   // since：新任務只從那天起加入，舊日子的任務不變
+  const code = codeOn(key), plain = !code && key >= PLAIN.day;
+  return (code ? ['code', 'body', 'mind'] : plain ? ['body', 'mind', 'life'] : ['body', 'mind']).map(slot => {
+    const pool = QUEST_POOL[slot].filter(q => (!q.plain || plain) && (!q.need || hadHabit(q.need, key)) && (!q.since || key >= q.since));   // since：新任務只從那天起加入，舊日子的任務不變
     return pool.length ? pool[hashStr(key + ':' + slot) % pool.length] : null;
   }).filter(Boolean);
 }
-const weekGoals = wk => WEEK_GOALS.filter(g => g.need ? hadHabitWeek(g.need, wk) : codeWeek(wk));
+function weekGoals(wk) {
+  const code = codeWeek(wk), l = WEEK_GOALS.filter(g => g.need ? hadHabitWeek(g.need, wk) : code); if (code || wk < PLAIN.week) return l;
+  const pool = PLAIN_GOALS.filter(g => g.need && hadHabitWeek(g.need, wk));   // 每週從自己有的習慣挑一個，不會一次一大串
+  return [PLAIN_GOALS[0], ...l, ...(pool.length ? [pool[hashStr(wk + ':plain') % pool.length]] : [])];
+}
 function weekStart(key) { const [y, m, d] = key.split('-').map(Number); const wd = (new Date(y, m - 1, d).getDay() + 6) % 7; return addDays(key, -wd); }
 const emptyDay = () => ({ xp: 0, coins: 0, lc: 0, newLc: 0, diffs: new Set(), cats: new Set(), catXp: {}, habits: {}, crits: {}, any: false });
 const GRAPH_TAGS = ['graph-theory', 'graph', 'tree', 'binary-tree', 'breadth-first-search', 'depth-first-search', 'union-find', 'topological-sort', 'shortest-path', 'binary-search-tree'];
@@ -1557,8 +1595,8 @@ const ACH = [
   { id:'h_ex7',      cat:'health', icon:'🔥', name:'運動週',   desc:'連續 7 天都有運動',              goal:7,   coins:100, v:s=>s.habitStreak('exercise') },
   { id:'h_water7',   cat:'health', icon:'🌊', name:'水分充足', desc:'連續 7 天喝滿 8 杯水',           goal:7,   coins:80,  v:s=>s.waterStreak },
   { id:'h_sleep14',  cat:'health', icon:'🌙', name:'好眠兩週', desc:'累計 14 天睡滿 7 小時',          goal:14,  coins:80,  v:s=>s.habit('sleep') },
-  { id:'h_bed7',     cat:'health', icon:'🛏️', name:'夜貓轉型', desc:'累計 7 天在凌晨 1 點前上床',     goal:7,   coins:60,  v:s=>s.habit('bedtime') },
-  { id:'h_bed5',     cat:'health', icon:'🌄', name:'作息回正', desc:'連續 5 天在凌晨 1 點前上床',     goal:5,   coins:100, v:s=>s.habitStreak('bedtime') },
+  { id:'h_bed7',     cat:'health', icon:'🛏️', name:'夜貓轉型', get desc() { return `累計 7 天「${bedName()}」`; },     goal:7,   coins:60,  v:s=>s.habit('bedtime') },
+  { id:'h_bed5',     cat:'health', icon:'🌄', name:'作息回正', get desc() { return `連續 5 天「${bedName()}」`; },     goal:5,   coins:100, v:s=>s.habitStreak('bedtime') },
   { id:'r_paper10',  cat:'research', icon:'📑', name:'文獻蒐集者', desc:'累計讀 10 篇論文',           goal:10,  coins:80,  v:s=>s.habit('paper') },
   { id:'r_paper50',  cat:'research', icon:'🗂️', name:'文獻庫',     desc:'累計讀 50 篇論文',           goal:50,  coins:250, v:s=>s.habit('paper') },
   { id:'r_write20',  cat:'research', icon:'🖋️', name:'起筆',       desc:'累計 20 個寫論文時段',   goal:20,  coins:80,  v:s=>s.habit('write') },
@@ -1572,6 +1610,21 @@ const ACH = [
   { id:'hb_chess10', cat:'hobby', icon:'♟️', name:'開局',        desc:'西洋棋練習 10 次',               goal:10,  coins:50,  v:s=>s.habit('chess') },
   { id:'hb_chess50', cat:'hobby', icon:'♞', name:'中局思考',    desc:'西洋棋練習 50 次',               goal:50,  coins:200, v:s=>s.habit('chess') },
   { id:'hb_quartet', cat:'hobby', icon:'🎷', name:'四重奏',      desc:'同一天解題、運動、讀論文、練貝斯', goal:4,  coins:80,  v:s=>s.bestQuartet },
+  // 大家都會做的習慣（build 46）：有這個習慣的人才看得到（gen 是習慣 id）
+  { id:'n_read10',   cat:'hobby', gen:'read', icon:'📖', name:'翻開書',     desc:'看書 10 次',                     goal:10,  coins:50,  v:s=>s.habit('read') },
+  { id:'n_read50',   cat:'hobby', gen:'read', icon:'📚', name:'書蟲',       desc:'看書 50 次',                     goal:50,  coins:250, v:s=>s.habit('read') },
+  { id:'n_music10',  cat:'hobby', gen:'music', icon:'🎵', name:'有旋律的日子', desc:'練樂器或唱歌 10 次',          goal:10,  coins:50,  v:s=>s.habit('music') },
+  { id:'n_craft10',  cat:'hobby', gen:'craft', icon:'🎨', name:'留給自己的時間', desc:'做喜歡的事 10 次',           goal:10,  coins:50,  v:s=>s.habit('craft') },
+  { id:'n_study10',  cat:'research', gen:'study', icon:'📝', name:'坐得住', desc:'專心讀書或工作 10 次',           goal:10,  coins:60,  v:s=>s.habit('study') },
+  { id:'n_study100', cat:'research', gen:'study', icon:'🎓', name:'一步一步來', desc:'專心讀書或工作 100 次',      goal:100, coins:300, v:s=>s.habit('study') },
+  { id:'n_lang10',   cat:'research', gen:'language', icon:'🗣️', name:'開口說', desc:'學語言 10 次',              goal:10,  coins:60,  v:s=>s.habit('language') },
+  { id:'n_lang50',   cat:'research', gen:'language', icon:'🌏', name:'世界變大了', desc:'學語言 50 次',          goal:50,  coins:250, v:s=>s.habit('language') },
+  { id:'n_veggie30', cat:'health', gen:'veggie', icon:'🥦', name:'吃得健康', desc:'吃 30 份蔬菜水果',             goal:30,  coins:80,  v:s=>s.habit('veggie') },
+  { id:'n_calm10',   cat:'health', gen:'calm', icon:'🍃', name:'慢下來',   desc:'放空或冥想 10 次',               goal:10,  coins:50,  v:s=>s.habit('calm') },
+  { id:'n_cook10',   cat:'life', gen:'cook', icon:'🍳', name:'小廚師',     desc:'自己煮 10 餐',                   goal:10,  coins:60,  v:s=>s.habit('cook') },
+  { id:'n_cook50',   cat:'life', gen:'cook', icon:'👩‍🍳', name:'家的味道', desc:'自己煮 50 餐',                   goal:50,  coins:250, v:s=>s.habit('cook') },
+  { id:'n_family10', cat:'life', gen:'family', icon:'☎️', name:'常聯絡',   desc:'跟家人朋友聊聊 10 次',           goal:10,  coins:60,  v:s=>s.habit('family') },
+  { id:'n_family50', cat:'life', gen:'family', icon:'🫶', name:'放在心上', desc:'跟家人朋友聊聊 50 次',           goal:50,  coins:250, v:s=>s.habit('family') },
   { id:'g_streak3',  cat:'life', icon:'✨', name:'三天',       desc:'連續 3 天有紀錄',                goal:3,   coins:20,  v:s=>s.bestStreak },
   { id:'g_streak7',  cat:'life', icon:'🕯️', name:'一週',       desc:'連續 7 天有紀錄',                goal:7,   coins:60,  v:s=>s.bestStreak },
   { id:'g_streak30', cat:'life', icon:'🏮', name:'一個月',     desc:'連續 30 天有紀錄',               goal:30,  coins:250, v:s=>s.bestStreak },
@@ -1652,6 +1705,15 @@ const ACH = [
   { id:'e_100',      cat:'life', icon:'🏦', name:'心裡有數',   desc:'累計 100 天有記帳',                 goal:100, coins:300, v:s=>s.expense.days },
   { id:'e_budget',   cat:'life', icon:'🎯', name:'守住預算',   desc:`一整個月沒超過預算（那個月記滿 ${EXPENSE.budgetDays} 天）`, goal:1, coins:150, v:s=>s.expense.budgetKept },
 ];
+/* 徽章牆只放這個人做得到的（build 46）：寫 LeetCode 的人照舊全部看得到；不寫的人看不到解題的、沒有那個習慣的。已經拿到的一定看得到，發徽章也不看這個 */
+const BADGE_HABIT = { p_builder: 'project', r_paper10: 'paper', r_paper50: 'paper', r_write20: 'write', r_write100: 'write', r_exp10: 'experiment', r_exp50: 'experiment', r_chain10: 'chain',
+  hb_bass10: 'bass', hb_bass7: 'bass', hb_bass50: 'bass', hb_chess10: 'chess', hb_chess50: 'chess' };
+const CODE_BADGES = ['hb_quartet', 'g_allround', 'g_openworld'];   // 要有程式分類的紀錄才拿得到
+function badgeList(S) {
+  const code = codeTab(), codeCat = code || state.habits.some(h => h.cat === 'code');
+  return ACH.filter(a => { if (state.unlocked[a.id]) return true; const h = a.gen || (!code && BADGE_HABIT[a.id]); if (h) return hasHabit(h) || a.v(S) > 0;
+    return code || (!a.id.startsWith('lc_') && !(CODE_BADGES.includes(a.id) && !(codeCat && a.id !== 'hb_quartet'))); });
+}
 const ACH_BY_ID = Object.fromEntries(ACH.map(a => [a.id, a]));
 
 /* ---------- time helpers ---------- */
@@ -1682,12 +1744,22 @@ const slugify = s => String(s || '').trim().replace(/^\d+\.\s*/, '').toLowerCase
 /* ---------- state ---------- */
 function freshState() {
   return { version: 1, seedVersion: SEED_VERSION, updatedAt: nowISO(), events: [], deleted: [], unlocked: {},
-           habits: structuredClone(DEFAULT_HABITS), rewards: structuredClone(DEFAULT_REWARDS), bosses: [], bundles: [], problems: {}, importedLists: [], seen: {},
-           settings: { dayStartHour: 4, sound: true, hideLinkTip: false }, metaAt: '' };
+           habits: structuredClone(START_HABITS), rewards: structuredClone(START_REWARDS), bosses: [], bundles: [], problems: {}, importedLists: [], seen: {},
+           settings: { dayStartHour: 4, sound: true, hideLinkTip: false, codeDays: startCode() }, metaAt: '' };
+}
+// 新的人預設不寫 LeetCode（i：登入以前就有解題紀錄的帳號時不算數，見 codeAt）。這時 state 還沒好，不能用 todayKey()
+const startCode = () => [{ d: ymd(new Date(Date.now() - 4 * 3600e3)), on: false, i: 1 }];
+const listSig = l => l.map(x => [x.id, x.name, x.icon, x.xp, x.coins, x.dailyMax, x.cost].join('|')).join('\n'), sameList = (l, ...of) => { const s = listSig(l); return of.some(o => listSig(o) === s); };
+/* build 45 以前打開過、但什麼都還沒做的：把那 13 個習慣換成新的預設。動過任何東西的都不碰 */
+function freshen(st) {
+  if (st.events.length || st.deleted.length || Object.keys(st.unlocked).length || st.seen.intro || st.bosses.length || st.jkey || Object.keys(st.problems).length || st.settings.birthday || st.settings.budget || !sameList(st.habits, DEFAULT_HABITS) || !sameList(st.rewards, DEFAULT_REWARDS, [...DEFAULT_REWARDS, ...START_REWARDS.slice(-2)])) return false;
+  st.habits = structuredClone(START_HABITS); st.rewards = structuredClone(START_REWARDS); if (!st.settings.codeDays?.length) st.settings.codeDays = startCode();
+  return true;
 }
 function hydrate(raw) {
   if (!raw || !Array.isArray(raw.events)) return freshState();
-  const base = freshState();
+  const base = freshState(); delete base.settings.codeDays;   // 舊紀錄缺欄位時照舊版的預設
+  if (!raw.habits) base.habits = structuredClone(DEFAULT_HABITS); if (!raw.rewards) base.rewards = structuredClone(DEFAULT_REWARDS);
   return { ...base, ...raw, settings: { ...base.settings, ...(raw.settings || {}) },
            deleted: raw.deleted || [], unlocked: raw.unlocked || {}, seedVersion: raw.seedVersion || 1 };
 }
@@ -1711,6 +1783,7 @@ function migrate(st) {
     }
     st.seedVersion = SEED_VERSION;
   }
+  if (!st.owner) freshen(st);   // 登入的人等同步完才判斷（runSync）
   return st;
 }
 let state = migrate(loadState());
@@ -1737,6 +1810,7 @@ function skillLevel(xp) {   // 比總等級快一倍：Lv2 要 60、之後每級
 const SKILL_TITLES = {
   code:     ['寫下第一行', '刷題新手', '模式辨識者', '雙指針熟手', 'DP 馴獸師', '圖論行者', '競程選手', '演算法大師'],
   research: ['好奇的讀者', '筆記控', '引用追蹤者', '實驗員', '論文寫手', '審稿人', '領域專家', '首席研究員'],
+  study:    ['好奇寶寶', '開始讀了', '筆記控', '坐得住的人', '用功的人', '融會貫通', '半個專家', '活到老學到老'],
   health:   ['起身了', '規律作息', '自律者', '耐力型', '鐵人', '健將', '身體是本錢', '不倒翁'],
   life:     ['開始整理', '生活有序', '忍得住', '自制力', '生活達人', '心如止水', '修行者', '人生贏家'],
   'h:bass': ['撥弦新手', '找到拍子', '穩拍手', '律動手', '低音支柱', 'Groove 職人', '樂團靈魂', '低音大師'],
@@ -1746,7 +1820,7 @@ const SKILL_TITLES = {
   watch:    ['第一張票根', '電影新手', '追劇族', '影迷', '影評人', '片單策展人', '電影學者', '影史守護者'],
   expense:  ['打開錢包', '記帳新手', '知道錢去哪', '預算規劃者', '精打細算', '理財好手', '財務長', '財務自由之路'],
 };
-const skillTitle = (key, L) => { const t = SKILL_TITLES[key] || SKILL_TITLES[key.startsWith('h:') ? 'hobby' : 'life'] || SKILL_TITLES.hobby; return t[Math.min(t.length - 1, Math.floor((L - 1) / 3))]; };
+const skillTitle = (key, L) => { const t = SKILL_TITLES[key === 'research' && !scholar() ? 'study' : key] || SKILL_TITLES[key.startsWith('h:') ? 'hobby' : 'life'] || SKILL_TITLES.hobby; return t[Math.min(t.length - 1, Math.floor((L - 1) / 3))]; };
 function skillList(S) {
   const keys = [...Object.keys(CATS).filter(c => c !== 'hobby'), ...state.habits.filter(h => h.cat === 'hobby').map(h => 'h:' + h.id)];
   for (const k of Object.keys(S.skills)) if (!keys.includes(k)) keys.push(k);
@@ -1758,8 +1832,8 @@ function skillList(S) {
   }).filter(x => x.xp > 0 || !x.key.startsWith('h:') || state.habits.some(h => 'h:' + h.id === x.key)).sort((a, b) => b.xp - a.xp);
 }
 function skillsPanel(S) {
-  const list = skillList(S);
-  return `<section class="panel skills"><h2>能力</h2><p class="hint">每個領域各自升級：打卡和解題的 XP 會算進對應的能力（每日任務、Boss 的加成不算）。</p>
+  const plain = !codeTab(), list = skillList(S).filter(k => !plain || k.xp > 0 || !['code', 'research'].includes(k.key) || state.habits.some(h => h.cat === k.key));
+  return `<section class="panel skills"><h2>能力</h2><p class="hint">每個領域各自升級：打卡${plain ? '、日記、記帳' : '和解題'}的 XP 會算進對應的能力（每日任務、Boss 的加成不算）。</p>
     <div class="sklist">${list.map(k => `<div class="sk" style="--c:${k.color}"><span class="skl num">${k.level}</span>
       <div class="skm"><div class="skn"><b>${k.icon ? `<span aria-hidden="true">${esc(k.icon)}</span> ` : ''}${esc(k.name)}</b><span class="skt">${esc(k.title)}</span></div>
       <div class="bar" role="progressbar" aria-label="${esc(k.name)} 到下一級" aria-valuenow="${Math.round(k.into / k.need * 100)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${k.into / k.need * 100}%"></i></div>
@@ -1922,6 +1996,7 @@ function compute() {
     } else if (e.type === 'expense') {         // 記帳：每個日期第一筆給固定的分（補記只有昨天算）；跟金額無關，不算「有紀錄」
       const mk = e.day.slice(0, 7); eMonths[mk] = (eMonths[mk] || 0) + e.amount;
       if (e.cat) eSpent.add(e.day); else eZero.push(e);
+      if (e.day === dk) d.spend = true;   // 每日任務用
       if (!eScored[e.day] && Math.abs(daysBetween(e.day, dk)) <= 1) { eScored[e.day] = e.id; r = { xp: EXPENSE.xp, coins: EXPENSE.coins, tag: '' }; cat = 'life'; }   // 改過「一天從幾點開始」的話，半夜記的可能差到後一天
     } else if (e.type === 'gate') {            // 分心 App：放行只記錄（加買的扣代幣）；選「算了」給一點代幣
       if (e.skipped) { const c = d.skips = (d.skips || 0) + 1; fo.skips++;
@@ -1963,8 +2038,8 @@ function compute() {
   // weekly goals: bonus on the day the last goal is reached
   const weeks = {}, wgs = {}; let weeksDone = 0;
   for (const k of Object.keys(days).sort()) {
-    const d = days[k], wk = weekStart(k), wg = wgs[wk] ||= weekGoals(wk), w = weeks[wk] ||= { lc: 0, habits: {}, done: false };
-    w.lc += d.lc; for (const [h, c] of Object.entries(d.habits)) w.habits[h] = (w.habits[h] || 0) + c;
+    const d = days[k], wk = weekStart(k), wg = wgs[wk] ||= weekGoals(wk), w = weeks[wk] ||= { lc: 0, days: 0, habits: {}, done: false };
+    w.lc += d.lc; if (d.any) w.days++; for (const [h, c] of Object.entries(d.habits)) w.habits[h] = (w.habits[h] || 0) + c;
     if (!w.done && wg.length && wg.every(g => g.v(w) >= g.goal)) {
       w.done = true; w.doneDay = k; weeksDone++; d.weekDone = true;
       xp += WEEK_BONUS.xp; earned += WEEK_BONUS.coins; d.xp += WEEK_BONUS.xp; d.coins += WEEK_BONUS.coins;
@@ -2346,7 +2421,7 @@ function validHabits(arr) {
     icon: cleanIcon(h.icon) || '•', cat: CATS[h.cat] ? h.cat : 'life', xp: num(h.xp, 0, 1000), coins: num(h.coins, 0, 1000), dailyMax: num(h.dailyMax, 1, 100, 1),
     // 缺欄位時保持 undefined（logMode / unitMin 會用預設值），舊版 App 推上來的設定才不會蓋掉
     log: LOG_MODES.some(([k]) => k === h.log) ? h.log : undefined, unitMin: h.unitMin == null ? undefined : Math.round(num(h.unitMin, 5, 240, 25)),
-    apps: Array.isArray(h.apps) ? [...new Set(h.apps.filter(pkgOk))].slice(0, 30) : undefined }));
+    since: dayOk(h.since) ? h.since : undefined, apps: Array.isArray(h.apps) ? [...new Set(h.apps.filter(pkgOk))].slice(0, 30) : undefined }));
   return out.length ? out : null;
 }
 function validRewards(arr) {
@@ -2382,7 +2457,7 @@ function validSettings(o) {
   if (o.dayStartHour != null) out.dayStartHour = Math.round(num(o.dayStartHour, 0, 6, 4));
   if (typeof o.sound === 'boolean') out.sound = o.sound;
   if (typeof o.haptics === 'boolean') out.haptics = o.haptics;
-  if (o.goneHabits && typeof o.goneHabits === 'object') { const g = {}; for (const h of DEFAULT_HABITS) { const x = Object.hasOwn(o.goneHabits, h.id) && o.goneHabits[h.id]; if (x && dayOk(x.d) && dayOk(x.w)) g[h.id] = { d: x.d, w: x.w }; } out.goneHabits = g; }
+  if (o.goneHabits && typeof o.goneHabits === 'object') { const g = {}; for (const h of KNOWN_HABITS) { const x = Object.hasOwn(o.goneHabits, h.id) && o.goneHabits[h.id]; if (x && dayOk(x.d) && dayOk(x.w)) g[h.id] = { d: x.d, w: x.w }; } out.goneHabits = g; }
   if (Array.isArray(o.codeDays)) out.codeDays = o.codeDays.filter(c => c && dayOk(c.d) && typeof c.on === 'boolean').map(c => c.i ? { d: c.d, on: c.on, i: 1 } : { d: c.d, on: c.on }).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0).slice(-60);
   else if (o.code === false) out.codeDays = [{ ...OLD_CODE_OFF }];
   if (simpleOk(o.simple)) out.simple = o.simple;
@@ -2417,7 +2492,7 @@ const G = () => validGuard(state.settings.guard || {});
 // 雲端或備份的習慣缺少紀錄方式欄位（舊版 App 推上來的）時，保留本機的
 function keepHabitExtras(list, local) {
   return list.map(h => { const l = local.find(x => x.id === h.id); if (!l) return h;
-    const o = { ...h }; for (const k of ['log', 'unitMin', 'apps']) if (o[k] === undefined && l[k] !== undefined) o[k] = l[k]; return o; });
+    const o = { ...h }; for (const k of ['log', 'unitMin', 'apps', 'since']) if (o[k] === undefined && l[k] !== undefined) o[k] = l[k]; return o; });
 }
 
 const cut = (v, n) => [...str(v, n * 4).trim()].slice(0, n).join('');   // 以字元計（emoji 不會被切成一半）
@@ -2653,6 +2728,7 @@ function render(mode) {
   const S = compute(), chatFocus = document.activeElement?.id === 'pchatin', keepId = /^(cpr-|cpans$)/.test(document.activeElement?.id || '') ? document.activeElement.id : '';
   const fk = focusKey(document.activeElement);
   if (typeof pushWidget === 'function') { pushWidget(); pushGuard(); }
+  if (tab === 'problems' && !codeTab()) tab = 'today';
   applyTheme(S); renderHeader(S); renderTabs();
   const v = $('#view');
   try {
@@ -2719,7 +2795,7 @@ const pendingChests = (S, tk) => { const out = []; for (let i = 0; i <= CHEST.ke
 function renderTabs() {
   const warn = fs.status === 'needs-permission' || cloud.status === 'error';
   const dot = warn ? '<i class="dot warn" title="資料夾或雲端同步需要處理"></i>' : (fs.status === 'linked' || cloud.status === 'ok') ? '<i class="dot on" title="已連線"></i>' : '';
-  $('#tabs').innerHTML = TABS.map(t => { const g = groupOf(t.id), on = g && g.ids.includes(tab);
+  $('#tabs').innerHTML = TABS.filter(t => t.id !== 'problems' || codeTab()).map(t => { const g = groupOf(t.id), on = g && g.ids.includes(tab);
     return (g && g.ids[0] === t.id ? `<button class="tab tab-me" data-tab="${on ? tab : groupTab(g)}" ${on ? 'aria-current="page"' : ''}><span class="ti" aria-hidden="true">${g.icon}</span><span>${g.name}</span>${g.ids.includes('settings') ? dot : ''}</button>` : '')
       + `<button class="tab${g ? ' tab-sub' : ''}" data-tab="${t.id}" ${t.id === tab ? 'aria-current="page"' : ''}><span class="ti" aria-hidden="true">${t.icon}</span><span>${t.name}</span>${t.id === 'settings' ? dot : ''}</button>`; }).join('');
 }
@@ -2758,27 +2834,46 @@ function introStep() {
   const n = seenN('intro'); if (n >= 2) return 0;
   if (cloud.session ? !(levelReady && state.sync?.fullAt) : fs.status === 'needs-permission' || (fs.status === 'linked' && !levelReady)) return 0;
   if (n === 1) return 2;
-  const sig = l => l.map(x => [x.id, x.name, x.icon, x.xp, x.coins, x.dailyMax, x.cost].join('|')).join('\n');   // 不看 metaAt：第一次同步會自己填
-  if (sig(state.habits) !== sig(DEFAULT_HABITS) || sig(state.rewards) !== sig(DEFAULT_REWARDS)) return 0;
+  if (!sameList(state.habits, START_HABITS) || !sameList(state.rewards, START_REWARDS)) return 0;   // 不看 metaAt：第一次同步會自己填
   return state.settings.birthday || state.settings.budget || state.jkey || state.bosses.length || Object.keys(state.problems).length ? 0 : 1;
 }
 const introList = () => [...state.habits, ...INTRO_HABITS.filter(h => !hasHabit(h.id))];
+/* 以前就有的帳號、從來沒有寫過 LeetCode（build 46，例如家人）：任務改成不包含解題（從今天起，以前的獎勵不變），在「今天」頁說一聲。
+   有解題紀錄、題單、解題的契約，或自己改過這個設定的人都不動。state.seen.code：1 = 換了還沒看過提示、2 = 看過了 */
+function autoPlain() {
+  if (!levelReady || seenN('code') || introStep() === 1 || (state.settings.codeDays || []).length || fs.status === 'needs-permission' || (cloud.session && !state.sync?.fullAt)) return;
+  if (firstCodeDay() < '9999' || Object.keys(state.problems).length || state.events.some(e => e.type === 'contract_open' && e.goal?.kind === 'lc')) return;
+  setCode(false, true); markSeen('code', 1); touchMeta(); save(); render(QUIET);
+}
+const unusedNiche = () => { const used = new Set(state.events.map(e => e.habit)), l = state.habits.filter(h => NICHE_IDS.includes(h.id) && !used.has(h.id) && !(state.settings.widgetHabits || []).includes(h.id)); return l.length < state.habits.length ? l : []; };
+function plainNote() {
+  if (seenN('code') !== 1 || codeTab()) return ''; const l = unusedNiche();
+  return `<div class="note"><span>🌿 你沒在寫 LeetCode，解題先收起來了（設定可以打開）。${l.length ? `還有 ${l.length} 件沒打過卡的，像「${esc(l[0].name)}」，要一起收掉嗎？` : ''}</span>
+    <span class="btns">${l.length ? '<button class="btn btn-brass btn-sm" data-act="plaintidy">收掉</button><button class="btn btn-ghost btn-sm" data-act="plainok">留著</button>' : '<button class="btn btn-ghost btn-sm" data-act="plainok">知道了</button>'}</span></div>`;
+}
+function plainTidy() {
+  const l = unusedNiche(), was = { habits: state.habits.slice(), rewards: state.rewards.slice(), gone: state.settings.goneHabits, w: state.settings.habitWas };
+  for (const h of l) dropHabit(state.habits.indexOf(h));
+  if (l.some(h => h.id === 'bass')) state.rewards = state.rewards.filter(r => r.id !== 'r-gear' || r.name !== '換一套新貝斯弦');
+  markSeen('code', 2); touchMeta(); save(); render();
+  toast(`收掉了 ${l.length} 件：${l.map(h => esc(h.name)).join('、')}`, { label: '復原', fn: () => { state.habits = was.habits; state.rewards = was.rewards; state.settings.goneHabits = was.gone || {}; state.settings.habitWas = was.w || {}; touchMeta(); save(); render(); } });
+}
 const introRank = h => INTRO_ON.includes(h.id) ? 0 : INTRO_HABITS.some(x => x.id === h.id) ? 1 : 2;   // 大家都用得到的排前面
 function introPanel(step) {
-  const login = cloud.session ? '' : `<p class="introl"><span>${step === 1 ? '已經有帳號？先登入，以前的紀錄會自己回來。' : '登入雲端同步，換手機或用電腦打開都看得到同一份紀錄。'}</span><button type="button" class="btn btn-ghost btn-sm" data-tab="settings">去登入</button></p>`;
+  const login = cloud.session ? '' : `<p class="introl"><span>${step === 1 ? '已經有帳號？先登入，以前的紀錄會自己回來。沒有帳號也能用，紀錄會留在這台裝置。' : '登入雲端同步，換手機或用電腦打開都看得到同一份紀錄。'}</span><button type="button" class="btn btn-ghost btn-sm" data-tab="settings">去登入</button></p>`;
   if (step === 2) return `<section class="panel introp"><h2>準備好了，記下第一筆吧</h2>
     <ul class="introk"><li>在下面挑一件今天做過的事，點一下就記好了。按錯可以在今天的紀錄裡刪掉。</li><li>想寫幾句話或記花費，用「記生活」的三顆按鈕。</li><li>習慣和獎勵都可以在「我的 → 設定」和「商店」改成自己的。</li></ul>
     ${login}<div class="btns"><button class="btn btn-ghost" data-act="introend">知道了</button></div></section>`;
   const chip = (v, icon, name) => `<label><input type="checkbox" name="ihabit" value="${esc(v)}" ${introSel.has(v) ? 'checked' : ''}><span>${esc(icon)} ${esc(name)}</span></label>`;
-  return `<section class="panel introp"><h2>歡迎！先挑幾件想記的事</h2><p class="hint">每記一件就有經驗值和代幣，代幣可以換自己訂的獎勵。日記、影劇、記帳本來就有，不用挑。</p>
-    ${login}<form id="introform"><fieldset class="chips introc"><legend>每天想打卡的事（之後隨時可以改）</legend>${introList().sort((a, b) => introRank(a) - introRank(b)).map(h => chip(h.id, h.icon, h.name)).join('')}${chip('code!', '🧩', '寫 LeetCode')}</fieldset>
+  return `<section class="panel introp"><h2>歡迎！先挑幾件想記的事</h2><p class="hint">把每天的小事記下來，就會拿到經驗值和代幣，代幣可以換自己訂的獎勵。日記、影劇、記帳本來就有，不用挑。</p>
+    ${login}<form id="introform"><fieldset class="chips introc"><legend>每天想打卡的事（之後可以改，也可以加自己的）</legend>${introList().sort((a, b) => introRank(a) - introRank(b)).map(h => chip(h.id, h.icon, h.name)).join('')}</fieldset>
       <label class="introl"><span>先用簡單的畫面：把契約、賽季和寶箱的預告收起來，之後可以在「設定」打開。</span>${sw('id="isimple"', introSimple)}</label>
-      <div class="btns" style="margin-top:14px"><button class="btn btn-brass" type="submit">就用這些</button><button type="button" class="btn btn-ghost" data-act="introend">先不挑，全部留著</button></div></form></section>`;
+      <div class="btns" style="margin-top:14px"><button class="btn btn-brass" type="submit">就用這些</button><button type="button" class="btn btn-ghost" data-act="introend">之後再說</button></div></form></section>`;
 }
 function introSave() {
   if (introStep() !== 1) { render(); return; }   // 等的時候別台裝置的紀錄同步進來了：不要動到設定
   const pick = introList().filter(h => introSel.has(h.id)); if (!pick.length) { toast('至少挑一件想打卡的事'); return; }
-  state.habits = structuredClone(pick); setCode(introSel.has('code!'), true); if (introSimple) state.settings.simple = todayKey();
+  state.habits = structuredClone(pick); setCode(false, true); markSeen('code', 2); if (introSimple) state.settings.simple = todayKey();
   markSeen('intro', 1); touchMeta(); save(); render(); scrollTo({ top: 0 });
 }
 /* ---------- 好幾天沒來（build 45） ----------
@@ -2820,10 +2915,11 @@ function viewToday(S) {
       <span class="hr num">${full ? '今日已滿' : lockOnly ? `🔒 鎖機 ${unitMin(h)} 分一段` : `+${h.xp} XP　+${h.coins} 幣`}</span></button>`;
   }).join('');
   const simple = isSimple();
-  const near = ACH.filter(a => !state.unlocked[a.id] && !(simple && /^(c|ss|sb|ch)_/.test(a.id))).map(a => ({ a, p: progressOf(a, S) / a.goal }))
+  const badges = badgeList(S), near = badges.filter(a => !state.unlocked[a.id] && !(simple && /^(c|ss|sb|ch)_/.test(a.id))).map(a => ({ a, p: progressOf(a, S) / a.goal }))
     .sort((x, y) => y.p - x.p).slice(0, 3);
-  const linkTip = fs.status !== 'linked' && !state.settings.hideLinkTip && !(fs.status === 'unsupported' && cloud.session)
-    ? `<div class="note"><span>${fs.status === 'needs-permission' ? '📁 再按一次，才能繼續讀取 Goal 資料夾。' : fs.status === 'unsupported' ? '☁️ 登入雲端同步，就能和筆電共用紀錄。' : '📁 連結 Goal 資料夾：AI 判題自動入帳，紀錄存進雲端硬碟。'}</span>
+  const code = codeTab(), folderTip = code || fs.status === 'needs-permission';
+  const linkTip = !folderTip ? (cloud.session || state.settings.hideLinkTip ? '' : `<div class="note"><span>☁️ 登入雲端同步，手機和電腦就能看到同一份紀錄。</span><span class="btns"><button class="btn btn-brass btn-sm" data-tab="settings">去登入</button><button class="btn-x" data-act="hidetip" aria-label="不用了，不要再提醒" title="不用了">×</button></span></div>`) : fs.status !== 'linked' && !state.settings.hideLinkTip && !(fs.status === 'unsupported' && cloud.session)
+    ? `<div class="note"><span>${fs.status === 'needs-permission' ? '📁 再按一次，才能繼續讀取 Goal 資料夾。' : fs.status === 'unsupported' ? '☁️ 登入雲端同步，手機和電腦就能看到同一份紀錄。' : '📁 連結 Goal 資料夾：AI 判題自動入帳，紀錄存進雲端硬碟。'}</span>
        <span class="btns">${fs.status === 'unsupported' ? '<button class="btn btn-brass btn-sm" data-tab="settings">去登入</button>' : `<button class="btn btn-brass btn-sm" data-act="${fs.status === 'needs-permission' ? 'regrant' : 'link'}">${fs.status === 'needs-permission' ? '繼續讀取' : '連結'}</button>`}<button class="btn-x" data-act="hidetip" aria-label="不用了，不要再提醒" title="不用了">×</button></span></div>` : '';
   /* 上方：只放「現在要處理」的東西（進行中的專注、打開的回顧、開局表單），其他提示一行一條 */
   const cb = S.comeback, oldChests = pendingChests(S, tk).filter(k => k !== tk);
@@ -2834,20 +2930,20 @@ function viewToday(S) {
   const nz = cloud.session ? nudgesToMe(tk, S) : [], welcome = welcomeNote(S, tk);
   const nudgeNote = nz.length ? `<div class="note"><span>👉 ${esc(nudgeNames(nz))} ${nz.every(n => n.day === tk) ? '戳了你一下：今天還沒有紀錄喔，做一件小事就好' : `前幾天戳了你${nz.length > 1 ? ` ${nz.length} 下` : '一下'}：不用補，今天做一件小事就好`}。</span></div>` : '';
   const boostMin = Math.ceil((S.boostUntil - Date.now()) / 60e3);
-  const boostNote = boostMin > 0 ? `<div class="note"><span>⚡ 隊友送的雙倍 XP 還有 <b class="num">${boostMin}</b> 分鐘：打卡、解題、鎖機專注的 XP ×2。</span></div>` : '';
-  const notes = [...coupleNotes(tk), ...watchNotes(tk), boostNote, ...(welcome ? [welcome] : [nudgeNote, cbNote]), notifyNote(), chestNote, reviewPanel(S, tk), welcome ? '' : contractNudge(S, tk), linkTip].filter(() => !intro).filter(x => x.startsWith('<div class="note')).join('');
+  const boostNote = boostMin > 0 ? `<div class="note"><span>⚡ 隊友送的雙倍 XP 還有 <b class="num">${boostMin}</b> 分鐘：打卡、${code ? '解題' : '日記'}、鎖機專注的 XP ×2。</span></div>` : '';
+  const notes = [...coupleNotes(tk), ...watchNotes(tk), boostNote, ...(welcome ? [welcome] : [nudgeNote, cbNote]), notifyNote(), chestNote, welcome ? '' : plainNote(), reviewPanel(S, tk), welcome ? '' : contractNudge(S, tk), linkTip].filter(() => !intro).filter(x => x.startsWith('<div class="note')).join('');
   const review = guard.review ? reviewPanel(S, tk) : '';
   const ci = contractInfo(S, tk), contract = contractPanel(S, tk);
   const focusLive = IS_NATIVE && !!guard.status?.session, focus = focusPanel(S, tk);
   /* 手機上是一欄，用 --o 決定順序：記生活 → 打卡 → 專注 → 任務 → 契約 → 今天的紀錄 → 解題 → 隊伍 → 熱力圖 → 徽章 */
   const rqDue = reviewQueue().filter(x => x.late >= 0).length;
-  const folds = FOLDS.filter(k => !(simple && k === 'season')), logAll = foldOpen('log'), slot = (o, html) => html ? `<div class="slot" style="--o:${o}">${html}</div>` : '';
+  const folds = FOLDS.filter(k => !(simple && k === 'season') && !(!code && k === 'lc')), logAll = foldOpen('log'), slot = (o, html) => html ? `<div class="slot" style="--o:${o}">${html}</div>` : '';
   return `${intro ? introPanel(intro) : ''}${notes ? `<div class="notes">${notes}</div>` : ''}${review}${focusLive ? focus : ''}${ci.showForm && !intro ? contract : ''}<div class="grid2 tgrid"><div>
     ${slot(0, lifePanel(S, tk))}
-    ${slot(1, `<section class="panel"><h2>今天做了什麼？</h2><p class="hint">點一下記一次，圓點是今天的次數和上限。🔒 的任務只能用鎖機專注記錄。</p><div class="habits">${habits}</div></section>`)}
+    ${slot(1, `<section class="panel"><h2>今天做了什麼？</h2><p class="hint">點一下記一次，圓點是今天的次數和上限。${state.habits.some(h => logMode(h) === 'focus') ? '🔒 的任務只能用鎖機專注記錄。' : ''}</p><div class="habits">${habits}</div></section>`)}
     ${slot(2, couplePanel(S, tk))}
     ${focusLive ? '' : slot(IS_NATIVE ? 2 : 8, focus)}
-    ${!codeOn(tk) && firstCodeDay() > tk ? '' : slot(6, fold('lc', '記錄解題', rqDue ? `🔁 ${rqDue} 題該複習` : '手動補登', `<p class="hint">用 AI 判題會自動入帳；這裡是手動補登。${rqDue ? `<br>🔁 今天有 <b class="num">${rqDue}</b> 題該複習 <button class="mini" data-tab="problems">看是哪幾題</button>` : ''}</p>
+    ${!code ? '' : slot(6, fold('lc', '記錄解題', rqDue ? `🔁 ${rqDue} 題該複習` : '手動補登', `<p class="hint">用 AI 判題會自動入帳；這裡是手動補登。${rqDue ? `<br>🔁 今天有 <b class="num">${rqDue}</b> 題該複習 <button class="mini" data-tab="problems">看是哪幾題</button>` : ''}</p>
       <form id="lcform" autocomplete="off">
         <div class="row"><label class="field" style="width:96px">題號<input class="in num" name="pid" inputmode="numeric" placeholder="1"></label>
           <label class="field grow">題目名稱<input class="in" name="title" placeholder="Two Sum" required></label></div>
@@ -2857,8 +2953,8 @@ function viewToday(S) {
         <details class="tagsd"><summary>加主題（可選，用來解鎖主題徽章）</summary><fieldset class="chips"><legend class="sr">主題</legend>${COMMON_TAGS.map(([k, n]) => `<label><input type="checkbox" name="tags" value="${k}"><span>${n}</span></label>`).join('')}</fieldset></details>
       </form>`))}
     ${slot(9, fold('heat', '最近 20 週', `連續 <b class="num">${S.streak}</b> 天`, `${heatmap(S)}
-      <div class="stats"><div class="stat"><span class="num">${S.lcUnique}</span><small>解過的題目</small></div>
-        <div class="stat"><span class="num">${Object.keys(state.unlocked).length}<span class="dim" style="font-size:18px"> / ${ACH.length}</span></span><small>徽章</small></div>
+      <div class="stats"><div class="stat"><span class="num">${code ? S.lcUnique : S.journal.n}</span><small>${code ? '解過的題目' : '寫過的日記'}</small></div>
+        <div class="stat"><span class="num">${Object.keys(state.unlocked).length}<span class="dim" style="font-size:18px"> / ${badges.length}</span></span><small>徽章</small></div>
         <div class="stat"><span class="num">${S.bestStreak}</span><small>最長連續天數</small></div></div>`))}
   </div><div>
     ${slot(3, questPanel(S, tk))}
@@ -2870,7 +2966,7 @@ function viewToday(S) {
     ${slot(7, partyPanel(S, tk))}
     ${slot(10, fold('near', '快拿到的徽章', near.length ? `${esc(near[0].a.name)} <b class="num">${fmt(progressOf(near[0].a, S))} / ${fmt(near[0].a.goal)}</b>` : '', `<p class="hint">差一點點就解鎖。</p>
       <div class="near">${near.map(({ a }) => { const v = progressOf(a, S); return `<div class="it">${pinHTML(a, false, v / a.goal, 56)}<div><b>${esc(a.name)}</b><small>${esc(a.desc)}</small><div class="bar"><i style="width:${v / a.goal * 100}%"></i></div><small class="num">${fmt(v)} / ${fmt(a.goal)}</small></div></div>`; }).join('') || '<p class="empty">全部徽章都拿到了。</p>'}</div>`))}
-    ${slot(11, `<div class="foldall"><button class="btn btn-ghost btn-sm" data-act="foldall" data-on="${folds.every(foldOpen) ? '' : '1'}">${folds.every(foldOpen) ? '收起' : '全部展開：'}${simple ? '' : '賽季、'}解題、熱力圖、徽章</button></div>
+    ${slot(11, `<div class="foldall"><button class="btn btn-ghost btn-sm" data-act="foldall" data-on="${folds.every(foldOpen) ? '' : '1'}">${folds.every(foldOpen) ? '收起' : '全部展開：'}${simple ? '' : '賽季、'}${code ? '解題、' : ''}熱力圖、徽章</button></div>
       ${simple ? '<p class="simpf"><span>現在是簡單模式。</span><button class="mini" data-act="showall">顯示全部</button></p>' : ''}`)}
   </div></div>`;
 }
@@ -2892,9 +2988,9 @@ function heatmap(S) {
 const BADGE_OPEN = 'goal.badgeOpen';
 const badgeOpen = () => { try { const v = JSON.parse(lsGet(BADGE_OPEN)); return new Set(Array.isArray(v) ? v.filter(x => typeof x === 'string') : []); } catch (e) { return new Set(); } };
 function viewBadges(S) {
-  const open = badgeOpen(), got = ACH.filter(a => state.unlocked[a.id]).length;
-  return skillsPanel(S) + `<p class="hint bhint">已拿到 <b class="num">${got} / ${ACH.length}</b> 個徽章。點分類展開，看還差多少。</p>` + Object.entries(CATS).map(([cid, c]) => {
-    const list = ACH.filter(a => a.cat === cid);
+  const open = badgeOpen(), all = badgeList(S), got = all.filter(a => state.unlocked[a.id]).length;
+  return skillsPanel(S) + `<p class="hint bhint">已拿到 <b class="num">${got} / ${all.length}</b> 個徽章。點分類展開，看還差多少。</p>` + Object.entries(CATS).map(([cid, c]) => {
+    const list = all.filter(a => a.cat === cid); if (!list.length) return '';
     const got = list.filter(a => state.unlocked[a.id]).length;
     const items = list.map(a => {
       const u = state.unlocked[a.id], v = progressOf(a, S);
@@ -3093,7 +3189,7 @@ function contractCard(c, tk) {
 }
 function contractOptions(S, wk) {
   const taken = S.contracts.filter(c => c.week === wk).map(c => c.goal);
-  return [...state.habits.map(h => [`habit:${h.id}`, `${h.icon} ${h.name}`, { kind: 'habit', habit: h.id }]), ['lc', '🧩 解 LeetCode', { kind: 'lc' }],
+  return [...state.habits.map(h => [`habit:${h.id}`, `${h.icon} ${h.name}`, { kind: 'habit', habit: h.id }]), ...(codeTab() ? [['lc', '🧩 解 LeetCode', { kind: 'lc' }]] : []),
     ...state.bosses.map(b => [`clean:${b.id}`, `${b.icon} 不犯：${b.name}`, { kind: 'clean', boss: b.id }])].filter(o => !taken.some(t => sameGoal(t, o[2])));
 }
 function contractPreview(S, g, stake, tk) {
@@ -3162,7 +3258,7 @@ function partyPanel(S, tk) {
     const kinds = party.v4 ? `<div class="seg zh pkinds" role="radiogroup" aria-label="隊伍類型">${[['friends', '朋友隊（最多 4 人）'], ['couple', '💞 情侶隊（2 人）']].map(([v, n], i) => `<label style="--dc:${v === 'couple' ? 'var(--rose)' : 'var(--chalk)'}"><input type="radio" name="kind" value="${v}" ${i ? '' : 'checked'}><span>${n}</span></label>`).join('')}</div>` : '';
     return `${head}<p class="hint">和 1～3 個朋友組隊：每週一起打一隻共同 Boss，看得到彼此今天有沒有動，還能互相加油。隊友只看得到你每天有沒有紀錄、做了哪些分類。${party.v4 ? '<br>情侶隊多了交換日記、每日一問、紀念日和玫瑰外觀。' : ''}</p>
       <form id="partycreate" autocomplete="off">${kinds}<div class="row">
-        <label class="field grow">隊名<input class="in" name="name" maxlength="30" placeholder="${party.v4 ? '我們' : '實驗室刷題隊'}" required></label>
+        <label class="field grow">隊名<input class="in" name="name" maxlength="30" placeholder="${party.v4 ? '我們' : '我們這一家'}" required></label>
         <label class="field" style="width:150px">你的顯示名稱<input class="in" name="dn" maxlength="20" value="${dn}" required></label>
         <button class="btn btn-brass" type="submit">建立隊伍</button></div></form>
       <p class="por">或用朋友給你的邀請碼加入</p>
@@ -3549,7 +3645,7 @@ function chestLine(S, tk) {
   const c = S.chests[tk];
   if (c) return `<p class="chestl"><span aria-hidden="true">${c.tier.icon}</span> 今天的寶箱：<b style="color:${c.tier.color}">${c.tier.name}</b>，${c.cosmetic ? `外觀「${esc(COSMETIC_BY_ID[c.cosmetic].name)}」<button class="mini" data-tab="shop">去套用</button>` : `+${fmt(c.coins)} 代幣`}</p>`;
   return S.days[tk]?.questDone ? `<div class="chestl"><button class="btn btn-brass chestbtn" data-act="chest" data-day="${tk}">🎁 開寶箱</button><span class="dim">任務全部完成的獎勵</span></div>`
-    : isSimple() ? '' : `<p class="chestl dim">🎁 三件都完成，還可以開一個寶箱。</p>`;
+    : isSimple() ? '' : `<p class="chestl dim">🎁 全部完成，還可以開一個寶箱。</p>`;
 }
 // 額外任務：有隊友才顯示；不算在三件裡
 const cheerQuestLine = d => !d.cheerQuest && !(party.info && party.members.length >= 2) ? ''
@@ -3559,13 +3655,13 @@ function questPanel(S, tk) {
   const d = S.days[tk] || emptyDay(), qs = questsFor(tk), oks = qs.map(q => q.ok(d)), n = oks.filter(Boolean).length;
   const np = nextProblem(S);
   const items = qs.map((q, i) => `<li class="${oks[i] ? 'done' : ''}"><span class="qc" aria-hidden="true">${oks[i] ? '✓' : ''}</span><span>${esc(q.text)}${q.id === 'q_lc1' && np && !oks[i] ? `<span class="sub">下一題：<a href="https://leetcode.com/problems/${esc(np.slug)}/" target="_blank" rel="noopener">${np.id ? esc(np.id) + '. ' : ''}${esc(np.title)}</a></span>` : ''}</span></li>`).join('');
-  const wk = weekStart(tk), w = S.weeks[wk] || { lc: 0, habits: {}, done: false };
+  const wk = weekStart(tk), w = S.weeks[wk] || { lc: 0, days: 0, habits: {}, done: false };
   const goals = weekGoals(wk).map(g => { const v = Math.min(g.v(w), g.goal); return `<div class="wg"><span>${esc(g.text)}</span><span class="num">${v} / ${g.goal}</span><div class="bar"><i style="width:${v / g.goal * 100}%"></i></div></div>`; }).join('');
   return `<section class="panel quests">${n === qs.length && qs.length ? '<div class="stamp" aria-hidden="true">全數完成</div>' : ''}<h2>今日任務</h2>
     <p class="hint">${n === qs.length ? `全部完成，已拿到 +${QUEST_BONUS.xp} XP 和 +${QUEST_BONUS.coins} 代幣。` : `完成這 ${qs.length} 件事，額外得到 +${QUEST_BONUS.xp} XP 和 +${QUEST_BONUS.coins} 代幣。`}</p>
     <ul class="qlist">${items}</ul>${cheerQuestLine(d)}${chestLine(S, tk)}
-    <h3>本週目標 <span class="dim">${w.done ? `已達成，+${WEEK_BONUS.coins} 代幣已入帳` : `全部達成 +${WEEK_BONUS.xp} XP、+${WEEK_BONUS.coins} 代幣`}</span></h3>
-    <div class="wgs">${goals}</div></section>`;
+    ${goals ? `<h3>本週目標 <span class="dim">${w.done ? `已達成，+${WEEK_BONUS.coins} 代幣已入帳` : `全部達成 +${WEEK_BONUS.xp} XP、+${WEEK_BONUS.coins} 代幣`}</span></h3>
+    <div class="wgs">${goals}</div>` : ''}</section>`;
 }
 
 /* ---------- 題單 ---------- */
@@ -3660,6 +3756,7 @@ let recapOffset = 1;   // 1 = 上個月，0 = 這個月
 function monthKey(offset) { const [y, m] = todayKey().split('-').map(Number), d = new Date(y, m - 1 - offset, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; }
 function monthRecap(S, mk) {
   const keys = Object.keys(S.days).filter(k => k.startsWith(mk)).sort(), o = { mk, xp: 0, coins: 0, lc: 0, newLc: 0, active: 0, quests: 0, focusMin: 0, catXp: {}, habits: {}, badges: [], chests: 0 };
+  o.plain = !codeTab();
   for (const k of keys) { const d = S.days[k]; o.xp += d.xp; o.coins += Math.max(0, d.coins); o.lc += d.lc; o.newLc += d.newLc; o.active += d.any ? 1 : 0; o.quests += d.questDone ? 1 : 0; o.focusMin += d.focusMin || 0;
     for (const [c, x] of Object.entries(d.catXp)) o.catXp[c] = (o.catXp[c] || 0) + x; for (const [h, n] of Object.entries(d.habits)) o.habits[h] = (o.habits[h] || 0) + n; }
   o.bestRun = longestRun(new Set(keys.filter(k => S.days[k].any)), new Set([...S.frozen].filter(k => k.startsWith(mk))));
@@ -3679,7 +3776,7 @@ function recapPanel(S) {
   const stat = (v, l) => `<div class="stat"><span class="num">${v}</span><small>${l}</small></div>`;
   return `<section class="panel recap"><div class="rhead"><h2>${recapLabel(o.mk)}回顧</h2>
       <div class="seg zh" role="radiogroup" aria-label="哪個月">${['這個月', '上個月'].map((n, i) => `<label style="--dc:var(--chalk)"><input type="radio" name="recapm" value="${i}" ${recapOffset === i ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div></div>
-    ${o.active ? `<div class="stats rstats">${stat(fmt(o.xp), 'XP')}${stat(o.active, '有紀錄的天數')}${stat(o.bestRun, '最長連續')}${stat(o.newLc, '新解的題')}${stat(o.quests, '任務全清的天')}${stat(o.badges.length, '新徽章')}</div>
+    ${o.active ? `<div class="stats rstats">${stat(fmt(o.xp), 'XP')}${stat(o.active, '有紀錄的天數')}${stat(o.bestRun, '最長連續')}${o.plain ? stat(o.journal, '寫的日記') : stat(o.newLc, '新解的題')}${stat(o.quests, '任務全清的天')}${stat(o.badges.length, '新徽章')}</div>
     ${tot ? `<div class="wbar">${used.map(([c, m]) => `<i style="width:${o.catXp[c] / tot * 100}%;background:${m.color}" title="${m.name}"></i>`).join('')}</div>` : ''}
     <p class="hint" style="margin:10px 0 0">${o.topHabit?.h ? `最常做：${esc(o.topHabit.h.icon)} ${esc(o.topHabit.h.name)} ${o.topHabit.n} 次。` : ''}${o.journal ? `寫了 ${o.journal} 篇日記${o.mood ? `，最常的心情是 ${MOODS[o.mood][0]}` : ''}。` : ''}${o.watch ? `看了 ${o.watch} 部片。` : ''}${o.spendDays ? `記了 ${o.spendDays} 天帳，花了 NT$${fmt(o.spent)}。` : ''}${o.badges.length ? `拿到 ${o.badges.slice(0, 6).map(a => esc(a.icon)).join('')}${o.badges.length > 6 ? '…' : ''}` : ''}</p>
     <div class="btns" style="margin-top:12px"><button class="btn btn-brass" data-act="recapimg">做成圖片</button></div>` : '<p class="empty">這個月還沒有紀錄。月底可以把回顧做成一張圖。</p>'}</section>`;
@@ -3688,14 +3785,14 @@ async function recapImage() {
   const S = compute(), o = monthRecap(S, monthKey(recapOffset)), W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const x = cv.getContext('2d'), css = getComputedStyle(document.documentElement), v = n => css.getPropertyValue(n).trim();
   const zh = '"Nunito","Chiron GoRound TC",sans-serif', nm = '"Barlow Condensed","Chiron GoRound TC",sans-serif';
-  const texts = `${recapLabel(o.mk)}回顧 XP 有紀錄的天數 最長連續 新解的題 任務全清的天 新徽章 最常做 次 Goal 成就板 天 ${o.topHabit?.h?.name || ''} 0123456789,`;
+  const texts = `${recapLabel(o.mk)}回顧 XP 有紀錄的天數 最長連續 新解的題 寫的日記 任務全清的天 新徽章 最常做 次 Goal 成就板 天 ${o.topHabit?.h?.name || ''} 0123456789,`;
   try { await Promise.all([`700 64px ${zh}`, `400 34px ${zh}`, `700 120px ${nm}`].map(f => document.fonts.load(f, texts))); } catch (e) { /* 用系統字 */ }
   const g = x.createRadialGradient(W / 2, 0, 100, W / 2, H / 2, H); g.addColorStop(0, v('--felt-hi2') || '#376657'); g.addColorStop(1, v('--felt-deep') || '#183129');
   x.fillStyle = g; x.fillRect(0, 0, W, H);
   x.strokeStyle = 'rgba(239,232,214,.18)'; x.setLineDash([14, 10]); x.lineWidth = 3; x.strokeRect(40, 40, W - 80, H - 80); x.setLineDash([]);
   x.fillStyle = '#efe8d6'; x.textAlign = 'center'; x.font = `700 64px ${zh}`; x.fillText(`${recapLabel(o.mk)}回顧`, W / 2, 170);
   x.fillStyle = '#f6dc93'; x.font = `700 150px ${nm}`; x.fillText(fmt(o.xp), W / 2, 360); x.fillStyle = '#aebdaf'; x.font = `400 36px ${zh}`; x.fillText('這個月拿到的 XP', W / 2, 415);
-  const cells = [[o.active, '有紀錄的天數'], [o.bestRun, '最長連續'], [o.newLc, '新解的題'], [o.quests, '任務全清的天'], [o.badges.length, '新徽章'], [Math.round(o.focusMin / 60 * 10) / 10, '鎖機專注（時）']];
+  const cells = [[o.active, '有紀錄的天數'], [o.bestRun, '最長連續'], o.plain ? [o.journal, '寫的日記'] : [o.newLc, '新解的題'], [o.quests, '任務全清的天'], [o.badges.length, '新徽章'], [Math.round(o.focusMin / 60 * 10) / 10, '鎖機專注（時）']];
   cells.forEach(([n, l], i) => { const cx = 210 + (i % 3) * 330, cy = 560 + Math.floor(i / 3) * 210;
     x.fillStyle = 'rgba(0,0,0,.22)'; x.beginPath(); x.roundRect(cx - 145, cy - 95, 290, 175, 24); x.fill();
     x.fillStyle = '#efe8d6'; x.font = `700 92px ${nm}`; x.fillText(String(n), cx, cy + 10); x.fillStyle = '#aebdaf'; x.font = `400 30px ${zh}`; x.fillText(l, cx, cy + 58); });
@@ -3742,7 +3839,8 @@ function weekReview(S) {
       <span class="btns"><button class="btn btn-ghost" data-act="wprev" aria-label="前一週">‹</button><button class="btn btn-ghost" data-act="wnext" ${reviewOffset === 0 ? 'disabled' : ''} aria-label="後一週">›</button></span></div>
     <div class="stats rv">
       <div class="stat"><span class="num">${fmt(a.xp)}</span><small>XP${delta === null ? '' : `，比前一週${delta >= 0 ? '多' : '少'} ${Math.abs(delta)}%`}</small></div>
-      <div class="stat"><span class="num">${a.newLc}</span><small>新解的題目${a.lc > a.newLc ? `，另有 ${a.lc - a.newLc} 次複習` : ''}</small></div>
+      ${codeTab() ? `<div class="stat"><span class="num">${a.newLc}</span><small>新解的題目${a.lc > a.newLc ? `，另有 ${a.lc - a.newLc} 次複習` : ''}</small></div>`
+        : `<div class="stat"><span class="num">${state.events.filter(e => e.type === 'journal' && !e.quick && e.day >= cur && e.day <= end).length}</span><small>寫的日記</small></div>`}
       <div class="stat"><span class="num">${a.active}<span class="dim" style="font-size:18px"> / 7</span></span><small>有紀錄的天數</small></div>
       <div class="stat"><span class="num">${a.quests}</span><small>完成每日任務的天數</small></div></div>
     ${catTotal ? `<div class="catbar" role="img" aria-label="各分類 XP 分佈">${bar}</div><div class="catlegend">${legend}</div>` : '<p class="empty">這週還沒有紀錄。記了之後，這裡會整理每一類各花了多少心力。</p>'}
@@ -3763,7 +3861,7 @@ function viewHistory(S) {
     ${keys.length > historyDays ? `<div style="margin-top:16px"><button class="btn btn-ghost" data-act="more">顯示更早的紀錄</button></div>` : ''}</section>`;
 }
 function viewSettings(S) {
-  const st = fs.status;
+  const st = fs.status, code = codeTab();
   const statusText = st === 'linked' && !folderMine() ? `資料夾「${esc(fs.handle?.name || '')}」是另一個帳號的紀錄，目前不讀也不寫` : st === 'linked' ? `已連結資料夾「${esc(fs.handle?.name || '')}」` : st === 'needs-permission' ? `已記住「${esc(fs.handle?.name || '')}」，需要再授權一次` : st === 'unsupported' ? '這個瀏覽器不支援讀取資料夾（請用 Chrome 或 Edge）' : '尚未連結資料夾';
   const habitRows = state.habits.map((h, i) => `<div class="hab-row" data-i="${i}" style="--c:${CATS[h.cat]?.color || 'var(--chalk-faint)'}">
       <input class="in" data-f="icon" value="${esc(h.icon)}" aria-label="圖示" maxlength="4">
@@ -3771,22 +3869,22 @@ function viewSettings(S) {
       <label class="hc"><span>XP</span><input class="in num" data-f="xp" type="number" min="0" value="${h.xp}"></label>
       <label class="hc"><span>代幣</span><input class="in num" data-f="coins" type="number" min="0" value="${h.coins}"></label>
       <label class="hc"><span>每日上限</span><input class="in num" data-f="dailyMax" type="number" min="1" value="${h.dailyMax}"></label>
-      <label class="hc"><span>分類</span><select class="in" data-f="cat">${Object.entries(CATS).map(([k, c]) => `<option value="${k}" ${h.cat === k ? 'selected' : ''}>${c.name}</option>`).join('')}</select></label>
+      <label class="hc"><span>分類</span><select class="in" data-f="cat">${Object.entries(CATS).filter(([k]) => code || k !== 'code' || h.cat === k).map(([k, c]) => `<option value="${k}" ${h.cat === k ? 'selected' : ''}>${c.name}</option>`).join('')}</select></label>
       <label class="hc"><span>紀錄方式</span><select class="in" data-f="log">${LOG_MODES.map(([k, n]) => `<option value="${k}" ${logMode(h) === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       <label class="hc"><span>鎖機一段（分）</span><input class="in num" data-f="unitMin" type="number" min="5" max="240" value="${unitMin(h)}" ${logMode(h) === 'manual' ? 'disabled' : ''}></label>
       <button class="btn-x" data-act="delhabit" data-i="${i}" aria-label="刪除習慣" title="刪除">×</button></div>`).join('');
   return `<div class="grid2"><div>
     <section class="panel"><h2>雲端同步</h2><div id="cloudbox">${cloudBoxHTML()}</div>${cloud.session ? PW_HTML : ''}</section>
     <section class="panel"><h2>隊伍${party.info ? `：${esc(party.info.name)}` : ''}</h2>${partySettingsHTML()}</section>
-    <section class="panel"><h2>AI 判題收件匣</h2><p class="hint">連結 Goal 資料夾後，網頁每 4 秒讀一次 <code class="k">inbox/</code>，並把紀錄存到 <code class="k">data/goal-data.json</code>。</p>
+    ${!code && st !== 'linked' && st !== 'needs-permission' ? '' : `<section class="panel"><h2>AI 判題收件匣</h2><p class="hint">連結 Goal 資料夾後，網頁每 4 秒讀一次 <code class="k">inbox/</code>，並把紀錄存到 <code class="k">data/goal-data.json</code>。</p>
       <div class="status"><i class="dot ${st === 'linked' ? 'on' : st === 'needs-permission' ? 'warn' : ''}"></i><span>${statusText}</span></div>
       ${st === 'linked' ? `<p class="dim" style="font-size:14px;margin:-4px 0 14px">已讀取 ${fs.seen.size} 個檔案${fs.lastScan ? `，最後檢查 ${hhmm(nowISO(new Date(fs.lastScan)))}` : ''}${fs.lastSave ? `，最後存檔 ${hhmm(nowISO(new Date(fs.lastSave)))}` : ''}</p>` : ''}
       <div class="btns">${st === 'unsupported' ? '' : st === 'linked' ? `<button class="btn btn-brass" data-act="scan">立即檢查</button><button class="btn btn-ghost" data-act="link">換一個資料夾</button><button class="btn btn-ghost" data-act="unlink">中斷連結</button>`
         : st === 'needs-permission' ? `<button class="btn btn-brass" data-act="regrant">繼續讀取資料夾</button><button class="btn btn-ghost" data-act="unlink">忘記這個資料夾</button>` : `<button class="btn btn-brass" data-act="link">連結 Goal 資料夾</button>`}</div>
-      ${fs.errors.length ? `<ul class="errlist">${fs.errors.slice(-4).map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</section>
-    <section class="panel"><h2>貼上 AI 判定</h2><p class="hint">把 AI 回覆整段貼進來也可以，會自動找出裡面的 JSON。</p>
+      ${fs.errors.length ? `<ul class="errlist">${fs.errors.slice(-4).map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</section>`}
+    ${!code ? '' : `<section class="panel"><h2>貼上 AI 判定</h2><p class="hint">把 AI 回覆整段貼進來也可以，會自動找出裡面的 JSON。</p>
       <textarea class="in" id="paste" aria-label="貼上判題結果" placeholder='{"type":"leetcode","problem":{"title":"Two Sum","difficulty":"easy"},"verdict":"accepted"}'></textarea>
-      <div class="btns" style="margin-top:12px"><button class="btn btn-brass" data-act="paste">匯入</button></div></section>
+      <div class="btns" style="margin-top:12px"><button class="btn btn-brass" data-act="paste">匯入</button></div></section>`}
   </div><div>
     <section class="panel"><h2>偏好</h2>
       <div class="status" style="justify-content:space-between;flex-wrap:wrap"><span class="dim">${IS_NATIVE ? 'App' : '網頁'}版本 build <span class="num">${APP_BUILD}</span></span>${IS_NATIVE ? '<button class="btn btn-ghost" data-act="appupdate">檢查更新</button>' : ''}</div>
@@ -3794,7 +3892,7 @@ function viewSettings(S) {
         <select class="in" id="dayStart">${[0,1,2,3,4,5,6].map(h => `<option value="${h}" ${state.settings.dayStartHour === h ? 'selected' : ''}>凌晨 ${h} 點</option>`).join('')}</select></label>
         <label class="field" style="width:80px">震動${sw('id="haptics"', state.settings.haptics !== false)}</label>
         <label class="field" style="width:80px">音效${sw('id="sound"', !!state.settings.sound)}</label>
-        <label class="field" style="width:130px">任務包含解題${sw('id="codeq"', codeOn(addDays(todayKey(), 1)))}</label>
+        <label class="field" style="width:${code ? 130 : 190}px">${code ? '任務包含解題' : '我有在寫 LeetCode'}${sw('id="codeq"', codeOn(addDays(todayKey(), 1)))}</label>
         <label class="field" style="width:140px">生日（月-日）<input class="in num" id="birthday" value="${esc(state.settings.birthday || '')}" placeholder="03-14" maxlength="5" inputmode="numeric"></label></div>
       <p class="hint" style="margin-top:12px;margin-bottom:0">凌晨 2 點做的事會算進前一天，熬夜不會讓連續天數中斷。週一、每月 1 號和生日，「今天」頁會跳出開局畫面${isSimple() ? '（簡單模式不會）' : ''}。</p>
       <label class="introl simpl"><span><b>簡單模式</b><br>「今天」頁不顯示契約、賽季、本季挑戰和寶箱的預告。分數照算；進行中的契約和拿到的寶箱還是看得到。登入同一個帳號的裝置會一起換。</span>${sw('id="simple"', isSimple())}</label>
@@ -3803,7 +3901,7 @@ function viewSettings(S) {
       <div class="btns"><button class="btn btn-ghost" data-act="export">下載備份</button><label class="btn btn-ghost" style="cursor:pointer">匯入備份<input type="file" id="importfile" accept=".json,application/json" class="sr"></label></div></section>
   </div></div>
   <section class="panel"><h2>鎖機與自動紀錄</h2>${guardSettingsHTML()}</section>
-  <section class="panel"><h2>習慣</h2><p class="hint">「紀錄方式」：用按的、只能鎖機（按鈕、小工具、AI 都不能記，只有手機鎖機專注完成才算）、都可以。鎖機專注每滿「一段」分鐘記一次。改分數、上限、分類，或刪掉習慣，都只影響之後的打卡，以前拿到的不會變。習慣 id 給 AI 用：${state.habits.map(h => `<code class="k">${esc(h.id)}</code>`).join(' ')}</p>
+  <section class="panel"><h2>習慣</h2><p class="hint">「紀錄方式」：用按的、只能鎖機（按鈕和小工具都不能記，只有手機鎖機專注完成才算）、都可以。鎖機專注每滿「一段」分鐘記一次。改分數、上限、分類，或刪掉習慣，都只影響之後的打卡，以前拿到的不會變。${code ? `習慣 id 給 AI 用：${state.habits.map(h => `<code class="k">${esc(h.id)}</code>`).join(' ')}` : ''}</p>
       <div class="hab-edit"><div class="hab-row head"><span>圖示</span><span>名稱</span><span>XP</span><span>代幣</span><span>每日上限</span><span>分類</span><span>紀錄方式</span><span>鎖機一段</span><span></span></div>${habitRows}</div>
       <div class="btns" style="margin-top:14px"><button class="btn btn-ghost" data-act="addhabit">新增習慣</button></div></section>`;
 }
@@ -4499,7 +4597,7 @@ async function jOpenWriter(id, day) {
   const S = compute(); jw.id = old ? old.id : null; jw.scored = new Set(S.journal.scored); if (old && S.journal.scoredBy[old.day] === old.id) jw.scored.delete(old.day);
   jw.sameDay = !old || dayKey(nowISO()) === dayKey(old.ts);
   document.querySelector('.jwv')?.remove();
-  const tagOpts = [...new Set([...JTAGS, ...jUsedTags(), ...d.tags])].slice(0, 30);
+  const tagOpts = [...new Set([...jTagsBase(), ...jUsedTags(), ...d.tags])].slice(0, 30);
   const ov = document.createElement('div'); ov.className = 'jwv'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', old ? '編輯日記' : '寫日記');
   ov.innerHTML = `<form id="jwform" class="jw" autocomplete="off">
     <div class="jwh"><button type="button" class="btn btn-ghost" data-act="jclose">${old ? '取消' : '先收起來'}</button>
@@ -4529,7 +4627,7 @@ function quickRow() {
   if (st === 'none') return ask('想用一秒記下今天的心情？先設定日記密碼。', '去設定');
   if (st === 'loading') return '<div class="qm lock"><span>讀取日記中…</span></div>';
   if (st === 'locked') return ask('🔒 日記在這台裝置還沒打開，現在還不能記心情。', '打開日記');
-  const q = quickOf(tk), tags = q ? [...new Set([...new Set([...jUsedTags(q), ...JTAGS])].slice(0, 12).concat(q.tags || []))] : [];   // 不算今天這筆，點了位置才不會跳
+  const q = quickOf(tk), tags = q ? [...new Set([...new Set([...jUsedTags(q), ...jTagsBase()])].slice(0, 12).concat(q.tags || []))] : [];   // 不算今天這筆，點了位置才不會跳
   const share = isCouple() && state.settings.coupleMood !== false ? `<small>${esc(partner()?.name || '另一半')}看得到你的心情，看不到標籤。</small>` : '';
   return `<div class="qm"><div class="qmh"><b>${q ? '✓ 今天的心情已記下' : '今天心情如何？'}</b><span class="qms" role="group" aria-label="今天的心情">${[1, 2, 3, 4, 5].map(i => `<button data-act="qmood" data-m="${i}" style="--dc:var(--m${i})" aria-pressed="${q?.mood === i}" aria-label="${MOODS[i][1]}" title="${MOODS[i][1]}">${MOODS[i][0]}</button>`).join('')}</span></div>
     ${q ? `<div class="jtagf" role="group" aria-label="標籤">${tags.map(t => `<button data-act="qtag" data-tag="${esc(t)}" aria-pressed="${(q.tags || []).includes(t)}">#${esc(t)}</button>`).join('')}</div>
@@ -5036,7 +5134,7 @@ async function srRun() {
   const terms = srTerms($('#srq').value), js = journals(), key = jState(), open = key === 'open';
   if (js.length && key === 'loading') { clearTimeout(sr.timer); sr.timer = setTimeout(srRun, 120); return; }   // 日記金鑰還在讀，馬上再試
   const lock = js.length && !open ? ' 日記還鎖著，只找得到標籤。<button class="mini" data-act="srjournal">去打開日記</button>' : '';
-  if (!terms.length) { box.innerHTML = ''; st.innerHTML = `日記、影劇、記帳、解題、打卡和徽章一起找。用空格分開，可以同時找好幾個字。${lock}`; return; }
+  if (!terms.length) { box.innerHTML = ''; st.innerHTML = `日記、影劇、記帳${codeTab() ? '、解題' : ''}、打卡和徽章一起找。用空格分開，可以同時找好幾個字。${lock}`; return; }
   const hits = srEntries().filter(x => srHit(terms, `${x.title} ${x.body}`));
   const paint = note => {
     hits.sort((a, b) => a.day < b.day ? 1 : a.day > b.day ? -1 : b.ts - a.ts);
@@ -5746,13 +5844,17 @@ function mergeCloudMeta(remote, first) {
   const lists = Array.isArray(remote.importedLists) ? remote.importedLists.map(x => str(x, 120)) : [];
   state.importedLists = [...new Set([...(state.importedLists || []), ...lists])];
   state.jkey = pickJkey(state.jkey || null, validJkey(remote.jkey));   // 日記金鑰不看 metaAt（舊版 App 推上來的沒有這欄，保留本機的）
+  if (first) {   // 這台裝置剛登入：新的人預設的「不寫 LeetCode」不能帶進舊帳號，要不要換由 autoPlain() 看這個帳號的紀錄決定
+    if (remote.settings && !remote.settings.codeDays && (state.settings.codeDays || []).every(c => c.i)) delete state.settings.codeDays;
+    if (!validSeen(remote.seen).code) delete state.seen.code;
+  }
   state.seen = mergeSeen(state.seen, remote.seen);
   const r = tms(remote.metaAt), l = tms(state.metaAt), join = first || r === l;
   if (r < l && !first) return;
-  const own = new Set(first ? [...DEFAULT_HABITS, ...DEFAULT_REWARDS].map(x => x.id) : []);   // 新裝置的預設項目不算自訂
+  const own = new Set(first ? [...DEFAULT_HABITS, ...DEFAULT_REWARDS, ...START_REWARDS].map(x => x.id) : []);   // 新裝置的預設項目不算自訂
   const plus = (list, local) => join ? [...list, ...local.filter(x => !own.has(x.id) && !list.some(y => y.id === x.id))] : list;
   const hb = validHabits(remote.habits), rw = validRewards(remote.rewards), bs = validBosses(remote.bosses), bd = validBundles(remote.bundles);
-  if (hb) state.habits = plus(keepHabitExtras(hb, state.habits), state.habits);
+  if (hb) state.habits = plus(keepHabitExtras(hb, state.habits), state.habits).map(h => first && !h.since && !hb.some(x => x.id === h.id) ? { ...h, since: todayKey() } : h);
   if (rw) state.rewards = plus(rw, state.rewards);
   if (bs) state.bosses = plus(bs, state.bosses);          // 舊版 App 推上來的設定沒有 bosses、bundles，這時保留本機的
   if (bd) state.bundles = plus(bd, state.bundles);
@@ -5819,6 +5921,7 @@ async function runSync(force) {
     const snap = () => canon({ e: state.events, d: state.deleted, m: metaPayload() }), before = snap();
     mergeCloudRows(rows, full, sy);
     if (remote) mergeCloudMeta(remote, first);
+    if (freshen(state)) touchMeta();
     changed = snap() !== before;
     // 2. 推設定。先推設定再推事件：別台看到新紀錄時，一定也看得到「已經慶祝過」。雲端跟本機不同就推（別台可能剛好蓋掉）
     const mp = metaPayload();
@@ -5845,6 +5948,7 @@ async function runSync(force) {
   }
   try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
   if (changed) { scheduleFileSave(); checkUnlocks(); render(QUIET); } else renderCloud();
+  if (cloud.status === 'ok') autoPlain();   // 開機時網路太慢、沒等到同步的，在這裡補
   if (cloud.status === 'ok') { await phProbe(); syncParty().then(phSync); }   // 隊伍、照片失敗不影響同步狀態
 }
 /* ---------- 本機紀錄屬於哪個帳號 ----------
@@ -5903,6 +6007,7 @@ async function cloudLogin(email, password) {
     await syncNow();
     if (cloud.session && !state.sync?.lastPull) await syncNow();   // 剛好撞到上一個帳號還沒跑完的同步
     if (!levelReady) { markLevelSeen(); checkUnlocks(); render(); }
+    autoPlain();
   } catch (e) { cloud.status = 'off'; cloud.error = e.message; render(); }
 }
 async function cloudLogout() {
@@ -5916,7 +6021,7 @@ async function changePassword(pw) {
 }
 function cloudBoxHTML() {
   if (!cloud.session) {
-    return `<p class="hint">登入後，筆電和手機會自動同步紀錄。帳號是你在 Supabase 建立的那一組。</p>
+    return `<p class="hint">登入後，手機和電腦會自動同步紀錄，換手機也不會不見。帳號由管理 Goal 的人幫你開，還沒有的話跟對方要一組；不登入也能用，紀錄只存在這台裝置。</p>
       <form id="cloudform" autocomplete="on"><div class="row">
         <label class="field grow">Email<input class="in" name="email" type="email" autocomplete="username" value="${esc(lastEmail())}" required></label>
         <label class="field grow">密碼<input class="in" name="password" type="password" autocomplete="current-password" required></label>
@@ -6187,7 +6292,7 @@ function ingestGifts(me) {
   }
   if (!got.length) return;
   save();
-  for (const ev of got.slice(-3)) { const g = GIFT_BY[ev.item]; toast(`<b>${g.icon} ${esc(ev.from)} 送你${esc(g.name)}！</b>${g.id === 'boost' ? '<br><span class="dim">接下來 1 小時打卡、解題的 XP ×2</span>' : ''}`, null, 'ac'); }
+  for (const ev of got.slice(-3)) { const g = GIFT_BY[ev.item]; toast(`<b>${g.icon} ${esc(ev.from)} 送你${esc(g.name)}！</b>${g.id === 'boost' ? '<br><span class="dim">接下來 1 小時打卡的 XP ×2</span>' : ''}`, null, 'ac'); }
   chime('quest'); haptic('success');
 }
 // 見證人按了「確認 / 不算」→ 變成本機的 witness_verdict 事件（固定 id，只收第一次）
@@ -6263,7 +6368,8 @@ function partyBoss(S, wk) {
   }
   return { wk, max, hp: Math.max(0, max - total), total, rows, killDay, icon, name, weak, healed, fullDays, quest: partyQuestOf(wk) };
 }
-const partyQuestOf = wk => party.info ? PARTY_QUESTS[hashStr('pq:' + wk + party.info.id) % PARTY_QUESTS.length] : null;
+// 從 PLAIN.week 起不再抽「程式」「研究」：隊友不一定有這兩類的習慣，抽到就做不完
+const partyQuestOf = wk => { const l = wk < PLAIN.week ? PARTY_QUESTS : PARTY_QUESTS.filter(q => q.id !== 'pq_code' && q.id !== 'pq_research'); return party.info ? l[hashStr('pq:' + wk + party.info.id) % l.length] : null; };
 function partyQuestState(B) {
   const q = B.quest, n = Math.max(1, party.members.length); if (!q) return null;
   const goal = q.goal(n), v = Math.min(q.v(B), goal);
@@ -6731,7 +6837,7 @@ function guardSettingsHTML() {
   return `${!IS_NATIVE ? '<p class="hint">這些設定會同步到手機；鎖手機、通知和 Health Connect 只在 Android App 裡運作。</p>' : !guard.supported ? '<p class="hint">要重新建置一次 App（build-android.bat）才有鎖機功能。設定可以先改，會同步到手機。</p>' : ''}
     ${native ? `<h3>權限</h3>${perm(st && st.guard, 'Goal 專注守護（無障礙服務）：鎖手機要用', 'gsettings', '去開啟')}${perm(st && st.notify, '通知：專注倒數、完成、晚上提醒', 'gnotify', '允許')}
       ${hs.available ? perm(hs.steps && hs.exercise && hs.sleep, 'Health Connect：讀步數、運動、睡眠', 'ghealth', '連結') : '<p class="hint">這支手機沒有 Health Connect（需要 Android 14 以上）。</p>'}` : ''}
-    <h3>專注與宵禁的白名單</h3><p class="hint">鎖機時只能用這些 App。每個任務還可以另外加（例如練貝斯加節拍器、讀論文加 PDF 閱讀器）。</p>
+    <h3>專注與宵禁的白名單</h3><p class="hint">鎖機時只能用這些 App。每個任務還可以另外加（例如練樂器加節拍器、讀書加 PDF 閱讀器）。</p>
     ${chipList(g.allow, '目前只能用電話和鬧鐘')}<div class="btns" style="margin:8px 0 12px"><button class="btn btn-ghost" data-act="gpick" data-t="allow" ${dis}>選擇 App</button></div>
     ${focusHabits().map(h => `<div class="habapps"><span>${esc(h.icon)} ${esc(h.name)}</span>${(h.apps || []).length ? `<span class="dim">＋${h.apps.map(a => esc(appName(a))).join('、')}</span>` : '<span class="dim">沒有額外的</span>'}<button class="mini" data-act="gpick" data-t="habit:${esc(h.id)}" ${dis}>改</button></div>`).join('')}
     ${guard.picker ? appPicker() : ''}
@@ -6934,7 +7040,9 @@ document.addEventListener('click', e => {
   else if (act === 'showall') setSimple(false);
   else if (act === 'foldall') { foldSet(FOLDS, !!t.dataset.on); render(); }
   else if (act === 'logall') { foldSet(['log'], !!t.dataset.on); render(); }
-  else if (act === 'introend') { markSeen('intro', 2); save(); render(); }
+  else if (act === 'introend') { markSeen('intro', 2); markSeen('code', 2); save(); render(); }
+  else if (act === 'plainok') { markSeen('code', 2); save(); render(); }
+  else if (act === 'plaintidy') plainTidy();
   else if (act === 'sropen') srOpen();
   else if (act === 'srday') srDay(t);
   else if (act === 'srmore') { sr.more += SR_MORE; srRun(); }
@@ -7150,7 +7258,7 @@ document.addEventListener('change', e => {
       } catch (err) { toast('無法匯入：' + esc(err.message)); }
     });
   } else if (t.id === 'dayStart') { state.settings.dayStartHour = Number(t.value); touchMeta(); save(); render(); }
-  else if (t.id === 'codeq') { setCode(t.checked); touchMeta(); save(); render(); toast(`從明天起，任務${t.checked ? '會' : '不'}包含解題。以前拿到的獎勵不變。`); }
+  else if (t.id === 'codeq') { const hadCode = codeTab(); setCode(t.checked); touchMeta(); save(); render(); toast(`從明天起，任務${t.checked ? '會' : '不'}包含解題。${t.checked && !hadCode ? '題單和記錄解題已經打開了。' : ''}以前拿到的獎勵不變。`); }
   else if (t.id === 'isimple') introSimple = t.checked;
   else if (t.id === 'simple') setSimple(t.checked);
   else if (t.name === 'ihabit') { if (t.checked) introSel.add(t.value); else introSel.delete(t.value); }
@@ -7267,7 +7375,7 @@ function reveal() {
   syncHealth(false);
   // 第一次在這個裝置開啟時，把目前等級當作「已看過」，之後升級才播動畫
   if (!lsGet(LV_SEEN)) lsSet(LV_SEEN, compute().level);
-  levelReady = true; checkUnlocks();
+  levelReady = true; checkUnlocks(); autoPlain();
   if (tab === 'today' && (introStep() || awayDays(compute(), todayKey()) >= AWAY.min)) render(QUIET);
   checkAppUpdate(false);
 })();

@@ -1,6 +1,6 @@
 # 接下來要實作的事
 
-> 更新：2026-12-29　｜　目前網頁 build 45，原生 NATIVE_VERSION 6（`version.json` 的 minNative 6）
+> 更新：2026-12-29　｜　目前網頁 build 46，原生 NATIVE_VERSION 6（`version.json` 的 minNative 6）
 > 先讀 `CLAUDE.md`（架構、發佈規則、測試方法）。設計理由與研究依據在 `PLAN.md` 第 8 節。
 
 ## 目前狀態
@@ -89,6 +89,8 @@
   - 已知取捨：每台裝置各自記哪幾塊打開；沒有移除任何功能，也沒有改面板順序。
 
 - **build 45 好幾天沒來的人（2026-12-29，PLAN 12.4）**：`AWAY`、`welcomeNote()`、`awayDays()`、`lastActive()`、`notifyNote()`、`askNotify()`、`inboxSeen()`、`settings.guard.social`；測試 `node sync/test/away-test.mjs`。
+- **build 46 給一般人用（2026-12-30）**：`START_HABITS` / `START_REWARDS`（新的人）、`freshen()`、`autoPlain()` / `plainNote()` / `plainTidy()`（家人的舊帳號）、`codeTab()`、`badgeList()`、`PLAIN`；測試 `node sync/test/plain-test.mjs`。
+  - 已知取捨：新的任務從 2026-12-31、每週目標從 2027-01-04 那週起才有；引導裡不再有 LeetCode，要到「設定 → 我有在寫 LeetCode」打開；本季挑戰的弱點還是會輪到「程式」。
 - **build 44 避開狀態列和手勢列（2026-12-29，實機回饋）**：全螢幕畫面、圖片、慶祝動畫、提示訊息、橫放的頁首都讓開系統列；日記 / 影劇 / 記帳 / 搜尋上面那排固定在上方。測試 `node sync/test/safe-area-test.mjs`。
 - **build 43 日記照片（2026-12-29，PLAN 12.2）**：`PHOTO`、`phAdd()`、`phSend()`、`phSweep()`、`phShare()`、`phView()`、`phZip()`；測試 `node sync/test/photo-test.mjs`、`bash sync/test/run-party-v7-test.sh`。
   - 🙋 使用者要做：在 Supabase SQL Editor 執行 `sync/party-v7.sql`，再在手機上從相簿選一張照片試試（選檔畫面、真的 Storage 都還沒在實機測過）。
