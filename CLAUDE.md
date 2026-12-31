@@ -75,6 +75,7 @@
 - 動畫都要尊重 `reducedMotion()`；音效用 `chime(kind)`，震動用 `haptic(kind)`。
 
 ## 怎麼測試
+- **自動檢查**：每個 PR 和推到 main 都會跑 `.github/workflows/tests.yml`（網頁、資料庫權限、原生程式三項），紅燈不要合併。本機先跑同樣的東西：`node sync/test/release-check.mjs`（版本號、私人檔案）、`bash sync/test/run-web-tests.sh`（全部網頁測試，約 4 分鐘）、`bash sync/test/run-sql-tests.sh`（全部 SQL 權限）。新的網頁測試檔名用 `*-test.mjs`、失敗時結束代碼要是 1，就會自動跑到；新的 SQL 測試要加進 `run-sql-tests.sh` 的清單。
 - `python serve.py` → http://localhost:8765/（只提供網頁檔案）。用瀏覽器開，不要登入雲端同步（那是使用者的真實資料）。
 - Console 裡有 `window.__goal`（`state`、`compute()`、`ingest()`、`render()`、`checkUnlocks()`、`celebrate()`、`partyApi`、`party`、`syncParty()`、`partyBoss()`、`guard`、`addEvent()`、`validEvent()`、`focusPenalty()`、`G()`）。頂層的函式（`jSeal()`、`validJkey()`、`mergeState()`…）也可以直接在 Console 呼叫。
 - 測日記：在日記分頁設定一組測試密碼，寫完看 `__goal.state.events` 裡沒有明文；「日記密碼」裡的「在這台裝置上鎖起來」可以測輸入密碼和備用碼。
