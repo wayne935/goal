@@ -15,6 +15,7 @@
 - 每次修改 `index.html`：`const APP_BUILD = N;` +1，`version.json` 的 `build` 改成同一個數字（App 比對兩者，不一致就不更新）。`android-app/www/` 是建置時才複製的，不用手動同步。
 - 只改網頁時不用重新建置 App。改了 `android-app/` 的原生程式（Java、小工具 XML）時：`GoalUpdater.NATIVE_VERSION`（目前 7）+1，`version.json` 的 `minNative` 改成同一個數字，並告訴使用者要執行 `build-android.bat` 重新建置。
 - 更新 `ROADMAP.md` 的狀態與「執行紀錄」（日期 + build + 一句話）。
+- 改了使用者看得到或用得到的東西，要由沒寫這段程式的 agent 實際操作過、附截圖才算完成：照 `.claude/skills/verify-goal/SKILL.md` 做。新的按鈕、表單、選項要寫進 `verify/features.md`（`node sync/test/verify-list-test.mjs` 會檢查）。
 
 ## 架構（全部在單一 `index.html`）
 - **Event sourcing**：`state.events` 是唯一的真相，XP、代幣、徽章進度、Boss 血量全部由 `compute()` 推算；刪除事件後數字會自動回推。新功能也要這樣做，不要另外存計算結果。

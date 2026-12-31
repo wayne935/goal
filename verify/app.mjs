@@ -10,10 +10,11 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('..', import.meta.url)).replace(/[\\/]$/, ''), ME = fileURLToPath(import.meta.url), RUN = (process.env.GOAL_VERIFY || 'main').replace(/[^a-z0-9]/g, ''), INFO = join(tmpdir(), `goal-verify-${RUN}.json`), LOG = join(tmpdir(), `goal-verify-${RUN}.log`);
 const HELP = `node verify/app.mjs <指令>
   start [--out 資料夾] [--only 功能id,功能id]   開始驗收（--only = 這次要驗的功能，不寫就是全部）
-  open <裝置> [--data new|used|coder] [--login a～f] [--phone] [--desktop]   裝置名字自己取；沒寫 --data 就是全新的人
-  see <裝置> [關鍵字]           畫面上的字，和可以按的東西（有編號）
+  open <裝置> [--data new|used|coder|old] [--login a～f] [--phone] [--desktop]   裝置名字自己取；沒寫 --data 就是全新的人；old = 很早就有帳號、從沒寫過題
+  see <裝置> [關鍵字] [--here]  畫面上的字，和可以按的東西（有編號）；--here = 只看目前螢幕範圍裡可以按的
+  close <裝置>                  關掉這台裝置（開著的會繼續同步）
   tap <裝置> <#編號|文字>       hold <裝置> <目標> <秒>     key <裝置> <Escape|Tab|Enter…>     back <裝置>
-  type <裝置> <目標> <文字>     pick <裝置> <目標> <選項>   file <裝置> <目標> <檔案>
+  type <裝置> <目標> <文字>     pick <裝置> <目標> <選項>   file <裝置> <目標> <檔案> [檔案…]
   shot <裝置> <名稱> [--full]   截圖        scroll <裝置> <top|bottom|目標>     reload <裝置>     wait <裝置> <秒>
   offline|online <裝置>         clock <裝置> <+1d|+3h|0>   調這台裝置的時間並重新開啟（假雲端的時間不會跟著變）
   phone <裝置> <focus-done | widget 習慣id | notify on|off | guard on|off>   假的手機原生端發生的事（要用 --phone 開）
@@ -51,7 +52,7 @@ async function serve(out, only) {
   // 跟 serve.py 一樣只給網頁檔案
   const site = http.createServer((q, s) => { const p = new URL(q.url, 'http://x').pathname.replace(/^\/$/, '/index.html'); if (!/^\/(index\.html|manifest\.json|sw\.js|version\.json|icons\/[\w-]+\.png)$/.test(p) || !existsSync(ROOT + p)) { s.writeHead(404); return s.end(); } s.writeHead(200, { 'content-type': TYPE[p.split('.').pop()], 'cache-control': 'no-cache' }); s.end(readFileSync(ROOT + p)); });
   await new Promise(r => site.listen(0, '127.0.0.1', r)); const URL0 = `http://localhost:${site.address().port}/`;
-  const browser = await chromium.launch(), devs = new Map(), shots = new Map(), verdicts = new Map(), log = [], t0 = Date.now();
+  const browser = await chromium.launch(), devs = new Map(), shots = new Map(), verdicts = new Map(), closed = [], log = [], t0 = Date.now();
   const git = c => { try { return execSync(`git ${c}`, { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { return ''; } };
   const version = () => `${git('rev-parse --short HEAD')}${git('status --porcelain -- index.html') ? '（index.html 有還沒 commit 的修改）' : ''}，build ${/const APP_BUILD = (\d+)/.exec(readFileSync(ROOT + '/index.html', 'utf8'))?.[1]}`;
   const list = features().filter(f => !only || only.split(',').includes(f.id)), mtime = statSync(ROOT + '/index.html').mtimeMs;
@@ -61,15 +62,17 @@ async function serve(out, only) {
   const look = q => {
     const seen = e => e.checkVisibility({ visibilityProperty: true, opacityProperty: false }) && e.getClientRects().length, ov = document.querySelector('#overlay'), box = ov && !ov.hidden ? ov : [...document.querySelectorAll('.imgview,.wwv,.jwv')].pop() || null, root = box || document.body;
     const short = s => (s || '').replace(/\s+/g, ' ').trim().slice(0, 60), items = [], els = [];
-    for (const e of [...root.querySelectorAll('button,a[href],input,select,textarea,summary,[data-act],label:has(input[type=file])'), ...(box ? document.querySelectorAll('#toasts button') : [])]) {
-      if (e.type === 'hidden' || e.tagName === 'LABEL' && els.includes(e)) continue;
+    for (const e of [...root.querySelectorAll('button,a[href],input,select,textarea,summary,[data-act]'), ...(box ? document.querySelectorAll('#toasts button') : [])]) {
+      if (e.type === 'hidden' || (e.tagName === 'BUTTON' && e.tabIndex < 0 && e.closest('[aria-hidden=true]') || e.getAttribute('aria-hidden') === 'true')) continue;
       const wrap = e.closest('label'), hit = seen(e) && e.getBoundingClientRect().width > 3 && getComputedStyle(e).opacity !== '0' ? e : wrap && seen(wrap) ? wrap : null; if (!hit) continue;
-      const kind = e.tagName === 'SELECT' ? '選單' : e.tagName === 'TEXTAREA' ? '輸入' : e.tagName === 'INPUT' ? ({ checkbox: '勾選', radio: '單選', file: '檔案' }[e.type] || '輸入') : e.tagName === 'SUMMARY' ? '展開' : e.tagName === 'A' ? '連結' : e.tagName === 'LABEL' ? '檔案' : '按鈕';
+      const kind = e.tagName === 'SELECT' ? '選單' : e.tagName === 'TEXTAREA' ? '輸入' : e.tagName === 'INPUT' ? ({ checkbox: '勾選', radio: '單選', file: '檔案' }[e.type] || '輸入') : e.tagName === 'SUMMARY' ? '展開' : e.tagName === 'A' ? '連結' : '按鈕';
       let n = e.getAttribute('aria-label') || (/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName) ? short([...(e.labels || [])].map(l => [...l.childNodes].filter(c => c !== e && !(c.contains && c.contains(e) && c.tagName !== 'SPAN')).map(c => c.innerText ?? c.textContent).join(' ')).join(' ')) || e.placeholder || e.title || e.name || e.id : short(e.innerText) || e.title);
       if (e.type === 'radio' && !n) n = e.value;
       const st = [e.disabled && '不能按', e.checked && '已選', e.getAttribute('aria-current') && '目前', e.getAttribute('aria-pressed') === 'true' && '已選', e.tagName === 'SELECT' ? `現在「${short(e.selectedOptions[0]?.textContent)}」` : kind === '輸入' && e.value ? `內容「${e.type === 'password' ? '•••' : short(e.value)}」` : ''].filter(Boolean).join('、');
-      els.push(hit === e ? e : hit); items.push({ n: short(n), kind, st, act: e.type === 'file' ? 'file' : '' }); (window.__v ||= {}).raw = [...(items.length === 1 ? [] : window.__v.raw), e];
+      els.push(hit === e ? e : hit); const r = hit.getBoundingClientRect(); items.push({ n: short(n), kind, st, here: r.bottom > 0 && r.top < innerHeight, act: e.type === 'file' ? 'file' : '' }); (window.__v ||= {}).raw = [...(items.length === 1 ? [] : window.__v.raw), e];
     }
+    // 同名的（刪除這筆紀錄…）附上那一列的字，才分得出來
+    const cnt = {}; for (const x of items) cnt[x.n] = (cnt[x.n] || 0) + 1; items.forEach((x, i) => { if (cnt[x.n] > 1) { const row = els[i].closest('li,.hab-row,article,.day'); x.row = row && (short([...row.querySelectorAll('input')].map(v => v.value).join(' ')) && row.matches('.hab-row') ? row.querySelector('[data-f=name]').value : short(row.innerText)).slice(0, 24); } });
     window.__v = { ...window.__v, els }; return { text: root.innerText.replace(/\n{2,}/g, '\n'), items, dialog: box ? box.getAttribute('aria-label') || short(box.innerText).slice(0, 20) || '有' : '' };
   };
   const news = async d => {   // 上一個指令之後跳出的提示和錯誤
@@ -80,7 +83,7 @@ async function serve(out, only) {
     if (/^#\d+$/.test(target)) { const h = await d.page.evaluateHandle(i => window.__v?.els[i], Number(target.slice(1)) - 1); const e = h.asElement(); if (!e || !await e.evaluate(x => x.isConnected)) throw new Error('畫面已經變了，先 see 一次再用新的編號'); return { el: e, raw: (await d.page.evaluateHandle(i => window.__v.raw[i], Number(target.slice(1)) - 1)).asElement() }; }
     const { items } = await d.page.evaluate(look), l = items.map((x, i) => ({ ...x, i })).filter(x => !kinds || kinds.includes(x.kind)), hit = [l.filter(x => x.n === target), l.filter(x => x.n.replace(/^[^\p{L}\p{N}]+/u, '') === target), l.filter(x => x.n.includes(target))].find(x => x.length) || [];
     if (hit.length !== 1) throw new Error(hit.length ? `有 ${hit.length} 個「${target}」，請用編號：\n${hit.slice(0, 12).map(x => `#${x.i + 1} ${x.kind} ${x.n}`).join('\n')}` : `畫面上沒有「${target}」`);
-    return { el: (await d.page.evaluateHandle(i => window.__v.els[i], hit[0].i)).asElement(), raw: (await d.page.evaluateHandle(i => window.__v.raw[i], hit[0].i)).asElement() };
+    return { label: `「${hit[0].kind} ${hit[0].n}」${l.filter(x => x.n.includes(target)).length > 1 ? '（還有別的名字也有這幾個字，按錯的話用編號）' : ''}`, el: (await d.page.evaluateHandle(i => window.__v.els[i], hit[0].i)).asElement(), raw: (await d.page.evaluateHandle(i => window.__v.raw[i], hit[0].i)).asElement() };
   }
   const ready = d => d.page.waitForFunction(() => { const s = document.querySelector('#splash'); return document.querySelector('#view')?.childElementCount && (!s || s.hidden || !s.checkVisibility({ opacityProperty: true })); }, null, { timeout: 20000 }).then(() => d.page.waitForTimeout(700));
   const inited = `(() => { const off = Number(sessionStorage.getItem('v.off') || __OFF__), R = Date; if (off) { window.Date = class extends R { constructor(...a) { a.length ? super(...a) : super(R.now() + off); } static now() { return R.now() + off; } }; }
@@ -111,7 +114,7 @@ async function serve(out, only) {
   const C = {
     ping: () => `開始驗收 ${version()}\n要驗 ${list.length} 個功能，輸出在 ${out}\n${cloud ? '假雲端已開（帳號 a@example.com～f@example.com，密碼 goal1234）' : `沒有假雲端：${cloudErr}`}`,
     async open([n, ...a]) {
-      const data = opt(a, 'data') || 'new', login = opt(a, 'login'), isPhone = flag(a, 'phone'), wide = flag(a, 'desktop'); if (!/^[\w-]+$/.test(n || '')) throw new Error('裝置名字用英文、數字'); if (devs.has(n)) throw new Error(`「${n}」已經開了`); if (!['new', 'used', 'coder'].includes(data) || a.length) throw new Error('看不懂的選項：' + (a.join(' ') || data)); if (login && !cloud) throw new Error(cloudErr);
+      const data = opt(a, 'data') || 'new', login = opt(a, 'login'), isPhone = flag(a, 'phone'), wide = flag(a, 'desktop'); if (!/^[\w-]+$/.test(n || '')) throw new Error('裝置名字用英文、數字'); if (devs.has(n)) throw new Error(`「${n}」已經開了`); if (!['new', 'used', 'coder', 'old'].includes(data) || a.length) throw new Error('看不懂的選項：' + (a.join(' ') || data)); if (login && !cloud) throw new Error(cloudErr);
       const ctx = await browser.newContext({ viewport: wide ? { width: 1280, height: 860 } : { width: 412, height: 915 }, isMobile: !wide, hasTouch: !wide, deviceScaleFactor: 2, timezoneId: 'Asia/Taipei', locale: 'zh-TW', acceptDownloads: true, serviceWorkers: isPhone ? 'block' : 'allow' });
       const d = { ctx, errs: [], allErrs: [], off: 0, wide, isPhone, offline: false, dl: [] };
       await ctx.route(u => !u.href.startsWith(URL0), r => { const h = new URL(r.request().url()).host; if (d.offline) return r.abort('internetdisconnected'); if (h.endsWith('.supabase.co')) return cloud ? cloud.handle(r) : r.abort(); if (h === 'image.tmdb.org') return r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="185" height="278"><rect width="185" height="278" fill="#386"/><text x="92" y="145" fill="#fff" text-anchor="middle" font-size="22">海報</text></svg>' }); return r.abort(); });
@@ -119,21 +122,22 @@ async function serve(out, only) {
       const page = async () => { const p = d.page = await ctx.newPage(); p.setDefaultTimeout(6000); p.on('pageerror', e => d.errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) d.errs.push(m.text().slice(0, 300)); }); p.on('download', async f => { const to = join(out, `${n}-${f.suggestedFilename()}`); await f.saveAs(to); d.dl.push(to); }); return p; };
       let p = await page(); await p.goto(URL0); await ready(d);
       if (data !== 'new') {
-        const ev = await p.evaluate(`(${history})('${data}')`), st = data === 'coder' ? { version: 1, settings: { hideLinkTip: true }, problems: { 'group-anagrams': { id: 49, slug: 'group-anagrams', title: 'Group Anagrams', difficulty: 'medium', tags: [], starred: true, doing: false, note: '', addedAt: ev[0].ts, updatedAt: ev[0].ts } } } : await p.evaluate(() => JSON.parse(JSON.stringify(window.__goal.state)));
+        const ev = await p.evaluate(`(${history})('${data}')`), st = data === 'coder' ? { version: 1, settings: { hideLinkTip: true }, problems: { 'group-anagrams': { id: 49, slug: 'group-anagrams', title: 'Group Anagrams', difficulty: 'medium', tags: ['hash-table'], starred: true, doing: false, note: '', addedAt: ev[0].ts, updatedAt: ev[0].ts } } } : data === 'old' ? { version: 1, settings: {} } : await p.evaluate(() => JSON.parse(JSON.stringify(window.__goal.state)));
         await p.close(); p = await page(); await p.goto(URL0 + 'manifest.json'); await p.evaluate(s => { localStorage.clear(); localStorage.setItem('goal.v1', JSON.stringify(s)); }, { ...st, events: ev }); await p.goto(URL0); await ready(d);
         // 舊紀錄第一次打開會補播徽章：先收下，才不會擋住要驗的東西
         const all = p.getByRole('button', { name: '全部收下' }); if (await all.waitFor({ timeout: 2500 }).then(() => 1, () => 0)) { await all.click(); await p.waitForTimeout(500); } await p.evaluate(() => { window.__toasts = []; });
       }
       if (login) { await p.evaluate(() => goTab('settings')); await p.fill('#cloudform [name=email]', `${login}@example.com`); await p.fill('#cloudform [name=password]', 'goal1234'); await p.click('#cloudform [type=submit]'); await p.waitForFunction(() => /已同步/.test(document.querySelector('#cloudbox')?.innerText || ''), null, { timeout: 20000 }); await p.evaluate(() => goTab('today')); await p.waitForTimeout(800); }
       devs.set(n, d);
-      return `打開了「${n}」（${wide ? '電腦 1280 寬' : isPhone ? '手機 App，假的原生端' : '手機瀏覽器'}，${{ new: '全新的人', used: '有一個月紀錄的一般人', coder: '有在寫 LeetCode 的人' }[data]}${login ? `，登入 ${login}@example.com` : ''}）`;
+      return `打開了「${n}」（${wide ? '電腦 1280 寬' : isPhone ? '手機 App，假的原生端' : '手機瀏覽器'}，${{ new: '全新的人', used: '有一個月紀錄的一般人', coder: '有在寫 LeetCode 的人', old: '很早就有帳號、從沒寫過題的人' }[data]}${login ? `，登入 ${login}@example.com` : ''}）`;
     },
-    async see([n, q]) { const d = D(n), r = await d.page.evaluate(look), its = r.items.map((x, i) => `#${i + 1} ${x.kind} ${x.n || '（沒有名字）'}${x.st ? `［${x.st}］` : ''}`); return `${r.dialog ? `【最上層的視窗：${r.dialog}】\n` : ''}${q ? r.text.split('\n').filter(l => l.includes(q)).join('\n') || `（畫面上的字沒有「${q}」）` : r.text}\n---- 可以按的\n${its.filter(l => !q || l.includes(q)).join('\n')}`; },
-    async tap([n, t]) { const d = D(n), { el } = await find(d, t); d.wide ? await el.click() : await el.tap(); await d.page.waitForTimeout(450); return '按了'; },
+    async see([n, ...a]) { const here = flag(a, 'here'), q = a[0], d = D(n), r = await d.page.evaluate(look), its = r.items.map((x, i) => `#${i + 1} ${x.kind} ${x.n || '（沒有名字）'}${x.st ? `［${x.st}］` : ''}${x.row ? `〈${x.row}〉` : ''}`); if (here) return `${r.dialog ? `【最上層的視窗：${r.dialog}】\n` : ''}${its.filter((l, i) => r.items[i].here && (!q || l.includes(q))).join('\n')}`; return `${r.dialog ? `【最上層的視窗：${r.dialog}】\n` : ''}${q ? r.text.split('\n').filter(l => l.includes(q)).join('\n') || `（畫面上的字沒有「${q}」）` : r.text}\n---- 可以按的\n${its.filter(l => !q || l.includes(q)).join('\n')}`; },
+    async close([n]) { await D(n).ctx.close(); closed.push(...D(n).allErrs.map(e => `${n}：${e}`)); devs.delete(n); return '關掉了'; },
+    async tap([n, t]) { const d = D(n), { el, label } = await find(d, t); const o = await el.evaluate(e => e.getAttribute('aria-disabled') === 'true') ? { force: true } : {}; d.wide ? await el.click(o) : await el.tap(o); await d.page.waitForTimeout(450); return `按了${label || ''}`; },
     async hold([n, t, s]) { const d = D(n), { el } = await find(d, t); await el.scrollIntoViewIfNeeded(); const b = await el.boundingBox(); await d.page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await d.page.mouse.down(); await d.page.waitForTimeout(Number(s || 1) * 1000); await d.page.mouse.up(); await d.page.waitForTimeout(400); return `按住了 ${s || 1} 秒`; },
-    async type([n, t, v]) { const d = D(n), { raw } = await find(d, t, ['輸入']); await raw.fill(''); const date = await raw.evaluate(e => /^(date|month|time)$/.test(e.type)); if (date) await raw.fill(v || ''); else { await raw.focus(); await d.page.keyboard.insertText(v || ''); } await raw.evaluate(e => e.dispatchEvent(new Event('change', { bubbles: true }))).catch(() => {}); await d.page.waitForTimeout(300); return '打好了'; },
+    async type([n, t, v]) { const d = D(n), { raw } = await find(d, t, ['輸入']); const date = await raw.evaluate(e => /^(date|month|time)$/.test(e.type)); if (date) { await raw.fill(v || ''); await d.page.waitForTimeout(300); return '選好了'; } else { await raw.fill(''); await raw.focus(); await d.page.keyboard.insertText(v || ''); } await raw.evaluate(e => e.dispatchEvent(new Event('change', { bubbles: true }))).catch(() => {}); await d.page.waitForTimeout(300); return '打好了'; },
     async pick([n, t, v]) { const d = D(n), { raw } = await find(d, t, ['選單']); await raw.selectOption({ label: v }).catch(async () => { const l = await raw.evaluate(e => [...e.options].map(o => o.textContent.trim())), m = l.filter(x => x.includes(v)); if (m.length !== 1) throw new Error(`選項有：${l.join('｜')}`); await raw.selectOption({ index: l.indexOf(m[0]) }); }); await d.page.waitForTimeout(300); return '選好了'; },
-    async file([n, t, f]) { const d = D(n), { raw } = await find(d, t, ['檔案']); await raw.setInputFiles(resolve(f)); await d.page.waitForTimeout(1200); return '選了檔案'; },
+    async file([n, t, ...f]) { const d = D(n), { raw } = await find(d, t, ['檔案']); await raw.setInputFiles(f.map(x => resolve(x))); await d.page.waitForTimeout(1200); return '選了檔案'; },
     async key([n, k]) { const d = D(n); await d.page.keyboard.press(k); await d.page.waitForTimeout(300); return `按了 ${k}，焦點在「${await d.page.evaluate(() => (document.activeElement?.getAttribute('aria-label') || document.activeElement?.innerText || document.activeElement?.tagName || '').slice(0, 40))}」`; },
     async back([n]) { const d = D(n); await d.page.goBack({ timeout: 3000 }).catch(() => {}); await d.page.waitForTimeout(500); return `按了返回，現在在 ${d.page.url().replace(URL0, '/')}`; },
     async scroll([n, t]) { const d = D(n); if (t === 'top' || t === 'bottom') await d.page.evaluate(b => { const e = [...document.querySelectorAll('.imgview,.wwv,.jwv')].pop() || document.scrollingElement; e.scrollTop = b ? 1e6 : 0; }, t === 'bottom'); else await (await find(d, t)).el.scrollIntoViewIfNeeded(); await d.page.waitForTimeout(300); return '捲好了'; },
@@ -150,7 +154,7 @@ async function serve(out, only) {
       verdicts.set(id, { v, note, shots: s }); return `記下了，還有 ${list.length - verdicts.size} 個沒驗`;
     },
     report() {
-      const errs = [...devs].flatMap(([n, d]) => [...d.allErrs, ...d.errs].map(e => `${n}：${e}`)), moved = statSync(ROOT + '/index.html').mtimeMs !== mtime, cnt = k => list.filter(f => (verdicts.get(f.id)?.v || 'none') === k).length, good = cnt('pass') === list.length && !errs.length && !moved, IC = { pass: '✅ 正常', fail: '❌ 有問題', blocked: '⏸️ 沒辦法驗', none: '⬜ 還沒驗' };
+      const errs = [...closed, ...[...devs].flatMap(([n, d]) => [...d.allErrs, ...d.errs].map(e => `${n}：${e}`))], moved = statSync(ROOT + '/index.html').mtimeMs !== mtime, cnt = k => list.filter(f => (verdicts.get(f.id)?.v || 'none') === k).length, good = cnt('pass') === list.length && !errs.length && !moved, IC = { pass: '✅ 正常', fail: '❌ 有問題', blocked: '⏸️ 沒辦法驗', none: '⬜ 還沒驗' };
       const md = `# Goal 驗收報告\n\n${version()}，${new Date().toLocaleString('zh-TW', { timeZone: 'Asia/Taipei' })}\n\n**${good ? '全部通過' : '還不能算完成'}**：正常 ${cnt('pass')}、有問題 ${cnt('fail')}、沒辦法驗 ${cnt('blocked')}、還沒驗 ${cnt('none')}，共 ${list.length} 個功能。${moved ? '\n\n⚠️ 驗收途中 index.html 被改過，結果不算數，要重驗。' : ''}${errs.length ? `\n\n## 過程中的 JS 錯誤\n${[...new Set(errs)].map(e => `- ${e}`).join('\n')}` : ''}\n\n${list.map(f => { const x = verdicts.get(f.id); return `## ${IC[x?.v || 'none']}　${f.name}（${f.id}）\n${x ? x.note : ''}\n${(x?.shots || []).map(s => `\n![${s}](${s}.png)`).join('')}`; }).join('\n\n')}\n\n## 操作紀錄\n\n${log.map(l => '    ' + l).join('\n')}\n`;
       writeFileSync(join(out, 'report.md'), md); return { ok: good, text: `${good ? '全部通過' : '還不能算完成'}：正常 ${cnt('pass')}、有問題 ${cnt('fail')}、沒辦法驗 ${cnt('blocked')}、還沒驗 ${cnt('none')}${errs.length ? `、JS 錯誤 ${errs.length} 個` : ''}${moved ? '、途中 index.html 被改過' : ''}\n${join(out, 'report.md')}` };
     },
