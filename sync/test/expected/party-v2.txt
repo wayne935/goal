@@ -1,0 +1,121 @@
+可以重複執行（也可以之後再跑一次 party-setup.sql）：OK
+--- 加油表情
+a  [應該 OK] insert into goal_cheers(party_id, to_user, day, kind) values ((select public.goal_my_party()), 'USER-b', current_date, 'hug')
+     =>
+a  [應該 ERROR] insert into goal_cheers(party_id, to_user, day, kind) values ((select public.goal_my_party()), 'USER-b', current_date - 1, 'evil')
+     => ERROR:  new row for relation "goal_cheers" violates check constraint "goal_cheers_kind_check"
+a  [應該 OK] insert into goal_cheers(party_id, to_user, day) values ((select public.goal_my_party()), 'USER-b', current_date - 1)
+     =>
+b  [應該 hug,cheer] select string_agg(kind, ',' order by day desc) from goal_cheers
+     => hug,cheer
+--- 戳一下
+a  [應該 OK] insert into goal_nudges(party_id, to_user, day) values ((select public.goal_my_party()), 'USER-b', current_date)
+     =>
+a  [應該 ERROR] insert into goal_nudges(party_id, to_user, day) values ((select public.goal_my_party()), 'USER-b', current_date)
+     => ERROR:  duplicate key value violates unique constraint "goal_nudges_from_user_to_user_day_key"
+a  [應該 ERROR] insert into goal_nudges(party_id, to_user, day) values ((select public.goal_my_party()), 'USER-e', current_date)
+     => ERROR:  new row violates row-level security policy for table "goal_nudges"
+a  [應該 ERROR] insert into goal_nudges(party_id, from_user, to_user, day) values ((select public.goal_my_party()), 'USER-b', 'USER-a', current_date)
+     => ERROR:  permission denied for table goal_nudges
+a  [應該 ERROR] insert into goal_nudges(party_id, to_user, day) values ((select public.goal_my_party()), 'USER-a', current_date - 1)
+     => ERROR:  new row for relation "goal_nudges" violates check constraint "goal_nudges_check"
+a  [應該 ERROR] insert into goal_nudges(party_id, to_user, day) values ((select public.goal_my_party()), 'USER-b', current_date - 5)
+     => ERROR:  new row violates row-level security policy for table "goal_nudges"
+e  [應該 0 筆（讀不到別隊）] insert into goal_nudges(party_id, to_user, day) select party_id, 'USER-a', current_date from goal_party_members where user_id = 'USER-a'
+     =>
+b  [應該 1] select count(*) from goal_nudges
+     => 1
+e  [應該 0] select count(*) from goal_nudges
+     => 0
+-  [應該 ERROR] select count(*) from goal_nudges
+     => ERROR:  permission denied for table goal_nudges
+--- 送禮
+a  [應該 OK] insert into goal_gifts(party_id, to_user, day, item) values ((select public.goal_my_party()), 'USER-b', current_date, 'coins50')
+     =>
+a  [應該 ERROR] insert into goal_gifts(party_id, to_user, day, item) values ((select public.goal_my_party()), 'USER-b', current_date, 'boost')
+     => ERROR:  duplicate key value violates unique constraint "goal_gifts_from_user_day_key"
+a  [應該 ERROR] insert into goal_gifts(party_id, to_user, day, item) values ((select public.goal_my_party()), 'USER-b', current_date - 1, 'coins9999')
+     => ERROR:  new row for relation "goal_gifts" violates check constraint "goal_gifts_item_check"
+a  [應該 ERROR] insert into goal_gifts(party_id, to_user, day, item) values ((select public.goal_my_party()), 'USER-e', current_date - 1, 'freeze')
+     => ERROR:  new row violates row-level security policy for table "goal_gifts"
+a  [應該 ERROR] insert into goal_gifts(party_id, from_user, to_user, day, item) values ((select public.goal_my_party()), 'USER-b', 'USER-a', current_date - 1, 'freeze')
+     => ERROR:  permission denied for table goal_gifts
+a  [應該 ERROR] update goal_gifts set item = 'coins100'
+     => ERROR:  permission denied for table goal_gifts
+b  [應該 ERROR] with d as (delete from goal_gifts returning 1) select count(*) from d
+     => ERROR:  permission denied for table goal_gifts
+b  [應該 coins50] select string_agg(item, ',') from goal_gifts where to_user = 'USER-b'
+     => coins50
+e  [應該 0] select count(*) from goal_gifts
+     => 0
+--- 見證人
+a  [應該 OK] insert into goal_witness(contract_id, party_id, witness, week, goal_text, target, count, status) values ('ct-1', (select public.goal_my_party()), 'USER-b', current_date, '運動 3 次', 3, 0, 'active')
+     =>
+a  [應該 ERROR] insert into goal_witness(contract_id, party_id, witness, week, goal_text, target) values ('ct-2', (select public.goal_my_party()), 'USER-e', current_date, 'x', 1)
+     => ERROR:  new row violates row-level security policy for table "goal_witness"
+a  [應該 ERROR] insert into goal_witness(contract_id, party_id, witness, week, goal_text, target) values ('ct-3', (select public.goal_my_party()), 'USER-a', current_date, 'x', 1)
+     => ERROR:  new row for relation "goal_witness" violates check constraint "goal_witness_check"
+a  [應該 ERROR] insert into goal_witness(contract_id, party_id, witness, week, goal_text, target, verdict) values ('ct-4', (select public.goal_my_party()), 'USER-b', current_date, 'x', 1, 'ok')
+     => ERROR:  permission denied for table goal_witness
+a  [應該 ERROR] insert into goal_witness(contract_id, party_id, witness, week, goal_text, target) values ('ct-5', (select public.goal_my_party()), 'USER-b', current_date - 30, 'x', 1)
+     => ERROR:  new row violates row-level security policy for table "goal_witness"
+a  [應該 OK] update goal_witness set count = 3, status = 'done' where contract_id = 'ct-1'
+     =>
+a  [應該 ERROR] update goal_witness set verdict = 'ok' where contract_id = 'ct-1'
+     => ERROR:  permission denied for table goal_witness
+a  [應該 ERROR] update goal_witness set target = 1 where contract_id = 'ct-1'
+     => ERROR:  permission denied for table goal_witness
+a  [應該 ERROR] select public.goal_witness_verdict('USER-a', 'ct-1', 'ok', '')
+     => ERROR:  verdict_closed CONTEXT:  PL/pgSQL function public.goal_witness_verdict(uuid,text,text,text) line 13 at RAISE
+b  [應該 UPDATE 0] update goal_witness set count = 0
+     =>
+b  [應該 1] select count(*) from goal_witness
+     => 1
+e  [應該 0] select count(*) from goal_witness
+     => 0
+e  [應該 ERROR] select public.goal_witness_verdict('USER-a', 'ct-1', 'reject', '')
+     => ERROR:  verdict_closed CONTEXT:  PL/pgSQL function public.goal_witness_verdict(uuid,text,text,text) line 13 at RAISE
+b  [應該 ERROR] select public.goal_witness_verdict('USER-a', 'ct-1', 'maybe', '')
+     => ERROR:  bad_verdict CONTEXT:  PL/pgSQL function public.goal_witness_verdict(uuid,text,text,text) line 7 at RAISE
+b  [應該 OK] select public.goal_witness_verdict('USER-a', 'ct-1', 'reject', '  明明沒去  ')
+     =>
+b  [應該 ERROR] select public.goal_witness_verdict('USER-a', 'ct-1', 'ok', '')
+     => ERROR:  verdict_closed CONTEXT:  PL/pgSQL function public.goal_witness_verdict(uuid,text,text,text) line 13 at RAISE
+a  [應該 reject|明明沒去] select verdict || '|' || note from goal_witness
+     => reject|明明沒去
+a  [應該 OK] insert into goal_witness(contract_id, party_id, witness, week, goal_text, target) values ('ct-old', (select public.goal_my_party()), 'USER-b', current_date - 8, '舊契約', 1)
+     =>
+b  [應該 ERROR] select public.goal_witness_verdict('USER-a', 'ct-old', 'ok', '')
+     => ERROR:  verdict_closed CONTEXT:  PL/pgSQL function public.goal_witness_verdict(uuid,text,text,text) line 13 at RAISE
+b  [應該 DELETE 0] delete from goal_witness
+     =>
+a  [應該 DELETE 2] delete from goal_witness
+     =>
+--- 聊天
+a  [應該 OK] insert into goal_party_messages(party_id, body) values ((select public.goal_my_party()), '今天誰要去健身房？')
+     =>
+a  [應該 ERROR] insert into goal_party_messages(party_id, body) values ((select public.goal_my_party()), '   ')
+     => ERROR:  new row for relation "goal_party_messages" violates check constraint "goal_party_messages_body_check"
+a  [應該 ERROR] insert into goal_party_messages(party_id, body) values ((select public.goal_my_party()), repeat('長', 201))
+     => ERROR:  new row for relation "goal_party_messages" violates check constraint "goal_party_messages_body_check"
+a  [應該 ERROR] insert into goal_party_messages(party_id, from_user, body) values ((select public.goal_my_party()), 'USER-b', '假冒')
+     => ERROR:  permission denied for table goal_party_messages
+a  [應該 ERROR] insert into goal_party_messages(party_id, body, created_at) values ((select public.goal_my_party()), '改時間', now() - interval '1 day')
+     => ERROR:  permission denied for table goal_party_messages
+e  [應該 0 筆（讀不到別隊）] insert into goal_party_messages(party_id, body) select party_id, '闖入' from goal_party_members where user_id = 'USER-a'
+     =>
+b  [應該 1] select count(*) from goal_party_messages
+     => 1
+e  [應該 0] select count(*) from goal_party_messages
+     => 0
+b  [應該 DELETE 0] delete from goal_party_messages
+     =>
+a  [應該 ERROR] update goal_party_messages set body = '改掉'
+     => ERROR:  permission denied for table goal_party_messages
+--- 退出隊伍後讀不到聊天，見證也按不了
+b  [應該 OK] delete from goal_party_members where user_id = 'USER-b'
+     =>
+b  [應該 0] select count(*) from goal_party_messages
+     => 0
+a  [應該 DELETE 1] delete from goal_party_messages
+     =>

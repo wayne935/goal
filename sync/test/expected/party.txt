@@ -1,0 +1,142 @@
+可以重複執行：OK
+--- setup: A creates party, B joins; E creates another party
+code=<code>
+authenticated b  | select public.goal_join_party('<code>', '小明') is not null
+     => t
+authenticated a  | insert into goal_party_days(day, active, cats, xp) values (current_date, true, '{code,health}', 50)
+     =>
+authenticated b  | insert into goal_party_days(day, active, cats) values (current_date, true, '{life}')
+     =>
+authenticated e  | insert into goal_party_days(day, active, cats) values (current_date, true, '{hobby}')
+     =>
+--- anon sees nothing / can do nothing
+anon -  | select count(*) from goal_parties
+     => ERROR:  permission denied for table goal_parties
+anon -  | select count(*) from goal_party_members
+     => ERROR:  permission denied for table goal_party_members
+anon -  | select count(*) from goal_party_days
+     => ERROR:  permission denied for table goal_party_days
+anon -  | select count(*) from goal_cheers
+     => ERROR:  permission denied for table goal_cheers
+anon -  | select count(*) from goal_events
+     => ERROR:  permission denied for table goal_events
+anon -  | select public.goal_my_party()
+     => ERROR:  permission denied for function goal_my_party
+anon -  | select public.goal_join_party('<code>', 'x')
+     => ERROR:  permission denied for function goal_join_party
+anon -  | insert into goal_party_days(user_id, day) values ('USER-a', current_date)
+     => ERROR:  permission denied for table goal_party_days
+--- not logged in (authenticated role w/o uid)
+authenticated -  | select public.goal_join_party('<code>', 'x')
+     => ERROR:  not_logged_in CONTEXT:  PL/pgSQL function public.goal_join_party(text,text) line 6 at RAISE
+--- A sees own party only
+authenticated a  | select string_agg(name, ',') from goal_parties
+     => 實驗室
+authenticated a  | select string_agg(display_name, ',' order by display_name) from goal_party_members
+     => Wayne,小明
+authenticated a  | select string_agg(cats::text, ';' order by user_id) from goal_party_days
+     => {code,health};{life}
+--- E (other party) cannot see A/B
+authenticated e  | select string_agg(name, ',') from goal_parties
+     => 別隊
+authenticated e  | select string_agg(display_name, ',') from goal_party_members
+     => Eve
+authenticated e  | select string_agg(cats::text, ';') from goal_party_days
+     => {hobby}
+--- D (no party) sees only own
+authenticated d  | select count(*) from goal_parties
+     => 0
+authenticated d  | select count(*) from goal_party_days
+     => 0
+--- cannot add self to other party / switch party / insert party directly
+authenticated d  | insert into goal_party_members(party_id, user_id, display_name) select id, 'USER-d', 'x' from goal_parties
+     => ERROR:  permission denied for table goal_party_members
+authenticated d  | insert into goal_party_members(party_id, user_id, display_name) values ((select party_id from goal_party_members limit 1), 'USER-d', 'x')
+     => ERROR:  permission denied for table goal_party_members
+authenticated e  | update goal_party_members set party_id = (select id from goal_parties where invite_code='<code>') where user_id='USER-e'
+     => ERROR:  permission denied for table goal_party_members
+authenticated b  | update goal_party_members set user_id = 'USER-d' where user_id='USER-b'
+     => ERROR:  permission denied for table goal_party_members
+authenticated d  | insert into goal_parties(name, invite_code) values ('x', 'AAAAAAAA')
+     => ERROR:  permission denied for table goal_parties
+authenticated a  | update goal_parties set name='hacked'
+     => ERROR:  permission denied for table goal_parties
+authenticated a  | delete from goal_parties
+     => ERROR:  permission denied for table goal_parties
+authenticated e  | select public.goal_join_party('<code>', 'Eve')
+     => ERROR:  already_in_party CONTEXT:  PL/pgSQL function public.goal_join_party(text,text) line 7 at RAISE
+--- cannot touch others summaries
+authenticated a  | insert into goal_party_days(user_id, day, active) values ('USER-b', current_date - 1, true)
+     => ERROR:  new row violates row-level security policy for table "goal_party_days"
+authenticated a  | update goal_party_days set xp = 999 where user_id = 'USER-b'
+     =>
+authenticated a  | delete from goal_party_days where user_id = 'USER-b'
+     =>
+authenticated a  | select count(*) from goal_party_days where user_id = 'USER-b' and xp = 999
+     => 0
+authenticated a  | insert into goal_party_days(day, cats) values (current_date - 3, '{evil}')
+     => ERROR:  new row for relation "goal_party_days" violates check constraint "goal_party_days_cats_check"
+authenticated a  | insert into goal_party_days(day) values (current_date - 100)
+     => ERROR:  new row violates row-level security policy for table "goal_party_days"
+authenticated a  | insert into goal_party_days(day, xp) values (current_date - 2, 99999)
+     => ERROR:  new row for relation "goal_party_days" violates check constraint "goal_party_days_xp_check"
+--- rename: own only, length checked
+authenticated a  | update goal_party_members set display_name = 'Wayne W' where user_id = 'USER-a'
+     =>
+authenticated a  | update goal_party_members set display_name = 'pwned' where user_id = 'USER-b'
+     =>
+authenticated a  | select display_name from goal_party_members where user_id = 'USER-b'
+     => 小明
+authenticated a  | update goal_party_members set display_name = '' where user_id = 'USER-a'
+     => ERROR:  new row for relation "goal_party_members" violates check constraint "goal_party_members_display_name_check"
+--- cheers
+authenticated a  | insert into goal_cheers(party_id, to_user, day) values (public.goal_my_party(), 'USER-b', current_date)
+     =>
+authenticated a  | insert into goal_cheers(party_id, to_user, day) values (public.goal_my_party(), 'USER-b', current_date)
+     => ERROR:  duplicate key value violates unique constraint "goal_cheers_from_user_to_user_day_key"
+authenticated a  | insert into goal_cheers(party_id, from_user, to_user, day) values (public.goal_my_party(), 'USER-b', 'USER-a', current_date - 1)
+     => ERROR:  new row violates row-level security policy for table "goal_cheers"
+authenticated a  | insert into goal_cheers(party_id, to_user, day) values (public.goal_my_party(), 'USER-a', current_date - 1)
+     => ERROR:  new row for relation "goal_cheers" violates check constraint "goal_cheers_check"
+authenticated a  | insert into goal_cheers(party_id, to_user, day) values (public.goal_my_party(), 'USER-e', current_date)
+     => ERROR:  new row violates row-level security policy for table "goal_cheers"
+authenticated a  | insert into goal_cheers(party_id, to_user, day) values ((select id from goal_parties limit 1), 'USER-b', current_date + 5)
+     => ERROR:  new row violates row-level security policy for table "goal_cheers"
+authenticated e  | insert into goal_cheers(party_id, to_user, day) select party_id, 'USER-a', current_date from goal_party_members where user_id='USER-e'
+     => ERROR:  new row violates row-level security policy for table "goal_cheers"
+authenticated b  | select count(*) from goal_cheers where to_user = 'USER-b'
+     => 1
+authenticated e  | select count(*) from goal_cheers
+     => 0
+authenticated b  | delete from goal_cheers
+     => ERROR:  permission denied for table goal_cheers
+--- party full (max 4), already in party
+authenticated c  | select public.goal_join_party('<code>', 'C') is not null
+     => t
+authenticated d  | select public.goal_join_party('<code>', 'D') is not null
+     => t
+authenticated f  | select public.goal_join_party('<code>', 'F')
+     => ERROR:  party_full CONTEXT:  PL/pgSQL function public.goal_join_party(text,text) line 13 at RAISE
+authenticated a  | select * from public.goal_create_party('x', 'y')
+     => ERROR:  already_in_party CONTEXT:  PL/pgSQL function public.goal_create_party(text,text) line 8 at RAISE
+authenticated f  | select public.goal_join_party('<code>', 'F')
+     => ERROR:  party_not_found CONTEXT:  PL/pgSQL function public.goal_join_party(text,text) line 12 at RAISE
+authenticated f  | select public.goal_invite_code()
+     => ERROR:  permission denied for function goal_invite_code
+--- leave: B leaves -> A cannot read B days anymore; B cannot read A
+authenticated b  | delete from goal_party_members where user_id = 'USER-a'
+     =>
+authenticated a  | select count(*) from goal_party_members
+     => 4
+authenticated b  | delete from goal_party_members where user_id = 'USER-b'
+     =>
+authenticated a  | select count(*) from goal_party_days where user_id = 'USER-b'
+     => 0
+authenticated b  | select count(*) from goal_party_days
+     => 1
+authenticated b  | select count(*) from goal_parties
+     => 0
+--- last member leaving deletes party
+authenticated e  | delete from goal_party_members where user_id = 'USER-e'
+     =>
+1|實驗室

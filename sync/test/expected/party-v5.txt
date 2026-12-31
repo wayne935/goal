@@ -1,0 +1,142 @@
+可以重複執行：OK
+--- 準備：A、B 是情侶隊；C、D 是另一隊；E 沒有隊伍
+--- 一起看的片：寫了
+a  [應該 OK] insert into goal_watch_together(party_id, media, tmdb, season, title, year, poster, rating, review, day) values ('<uuid>', 'movie', 603, 0, '駭客任務', 1999, '/f89U3ADr1oiB1s9GkdPOEpXUk5H.jpg', 9, 'Wayne 的心得', current_date)
+     =>
+a  [應該 ERROR 重複] insert into goal_watch_together(party_id, media, tmdb, title, day) values ('<uuid>', 'movie', 603, '再一次', current_date)
+     => ERROR:  duplicate key value violates unique constraint "goal_watch_together_pkey"
+a  [應該 ERROR 冒名] insert into goal_watch_together(party_id, user_id, media, tmdb, title, day) values ('<uuid>', 'USER-b', 'movie', 1, '冒名', current_date)
+     => ERROR:  permission denied for table goal_watch_together
+a  [應該 ERROR 別隊] insert into goal_watch_together(party_id, media, tmdb, title, day) values ('<uuid>', 'movie', 2, '別隊', current_date)
+     => ERROR:  new row violates row-level security policy for table "goal_watch_together"
+e  [應該 ERROR 沒隊伍] insert into goal_watch_together(party_id, media, tmdb, title, day) values ('<uuid>', 'movie', 3, '闖入', current_date)
+     => ERROR:  new row violates row-level security policy for table "goal_watch_together"
+a  [應該 ERROR 海報格式] insert into goal_watch_together(party_id, media, tmdb, title, poster, day) values ('<uuid>', 'movie', 4, 'x', 'javascript:alert(1)', current_date)
+     => ERROR:  new row for relation "goal_watch_together" violates check constraint "goal_watch_together_poster_check"
+a  [應該 ERROR 海報網址] insert into goal_watch_together(party_id, media, tmdb, title, poster, day) values ('<uuid>', 'movie', 4, 'x', '//evil.example/a.jpg', current_date)
+     => ERROR:  new row for relation "goal_watch_together" violates check constraint "goal_watch_together_poster_check"
+a  [應該 ERROR 分數] insert into goal_watch_together(party_id, media, tmdb, title, rating, day) values ('<uuid>', 'movie', 4, 'x', 11, current_date)
+     => ERROR:  new row for relation "goal_watch_together" violates check constraint "goal_watch_together_rating_check"
+a  [應該 ERROR 類型] insert into goal_watch_together(party_id, media, tmdb, title, day) values ('<uuid>', 'person', 4, 'x', current_date)
+     => ERROR:  new row for relation "goal_watch_together" violates check constraint "goal_watch_together_media_check"
+a  [應該 ERROR 心得太長] insert into goal_watch_together(party_id, media, tmdb, title, review, day) values ('<uuid>', 'movie', 4, 'x', repeat('字', 3001), current_date)
+     => ERROR:  new row for relation "goal_watch_together" violates check constraint "goal_watch_together_review_check"
+a  [應該 ERROR 空片名] insert into goal_watch_together(party_id, media, tmdb, title, day) values ('<uuid>', 'movie', 4, '', current_date)
+     => ERROR:  new row for relation "goal_watch_together" violates check constraint "goal_watch_together_title_check"
+a  [應該 ERROR 未來] insert into goal_watch_together(party_id, media, tmdb, title, day) values ('<uuid>', 'movie', 4, 'x', current_date + 5)
+     => ERROR:  new row violates row-level security policy for table "goal_watch_together"
+a  [應該 ERROR 季數] insert into goal_watch_together(party_id, media, tmdb, season, title, day) values ('<uuid>', 'tv', 4, 999, 'x', current_date)
+     => ERROR:  new row for relation "goal_watch_together" violates check constraint "goal_watch_together_season_check"
+--- 還沒寫的人只看得到片名（沒有分數、心得）
+b  [應該 0（看不到 Wayne 的心得）] select count(*) from goal_watch_together
+     => 0
+b  [應該 駭客任務（只有片名）] select title from public.goal_watch_titles()
+     => 駭客任務
+b  [應該 ERROR 函式沒有分數欄位] select rating from public.goal_watch_titles()
+     => ERROR:  column "rating" does not exist LINE 1: ... = 'USER-b'; select rating fro...                                                              ^
+c  [應該 0（別隊）] select count(*) from public.goal_watch_titles()
+     => 0
+c  [應該 0] select count(*) from goal_watch_together
+     => 0
+e  [應該 0] select count(*) from public.goal_watch_titles()
+     => 0
+-  [應該 ERROR] select count(*) from public.goal_watch_titles()
+     => ERROR:  permission denied for function goal_watch_titles
+-  [應該 ERROR] select count(*) from goal_watch_together
+     => ERROR:  permission denied for table goal_watch_together
+b  [應該 ERROR 不能直接呼叫] select public.goal_watch_leave()
+     => ERROR:  permission denied for function goal_watch_leave
+--- 兩個人都寫了才揭曉
+b  [應該 OK] insert into goal_watch_together(party_id, media, tmdb, season, title, year, poster, rating, review, day) values ('<uuid>', 'movie', 603, 0, '駭客任務', 1999, null, 7, '小美的心得', current_date)
+     =>
+b  [應該 2（看到 Wayne 的 9 分）] select count(*) || ' ' || string_agg(rating::text, ',' order by rating) from goal_watch_together
+     => 2 7,9
+a  [應該 2] select count(*) from goal_watch_together
+     => 2
+c  [應該 0] select count(*) from goal_watch_together
+     => 0
+--- 影集按季分開
+b  [應該 OK 第 1 季] insert into goal_watch_together(party_id, media, tmdb, season, title, year, poster, rating, review, day) values ('<uuid>', 'tv', 1396, 1, '絕命毒師', 2008, null, 10, 'S1', current_date)
+     =>
+a  [應該 OK 第 2 季] insert into goal_watch_together(party_id, media, tmdb, season, title, year, poster, rating, review, day) values ('<uuid>', 'tv', 1396, 2, '絕命毒師', 2008, null, 8, 'S2', current_date)
+     =>
+a  [應該 3（自己的電影和第 2 季、小美的電影；看不到小美的第 1 季）] select count(*) from goal_watch_together
+     => 3
+a  [應該 4 列片名] select count(*) from public.goal_watch_titles()
+     => 4
+a  [應該 OK 第 1 季] insert into goal_watch_together(party_id, media, tmdb, season, title, year, poster, rating, review, day) values ('<uuid>', 'tv', 1396, 1, '絕命毒師', 2008, null, 9, 'S1 Wayne', current_date)
+     =>
+a  [應該 5（第 1 季揭曉了）] select count(*) from goal_watch_together
+     => 5
+b  [應該 4（看不到 Wayne 的第 2 季）] select count(*) from goal_watch_together
+     => 4
+--- 修改、收回
+a  [應該 upsert（跟 PostgREST 一樣更新全部欄位）] insert into goal_watch_together(party_id, media, tmdb, season, title, year, poster, rating, review, day) values ('<uuid>', 'movie', 603, 0, '駭客任務', 1999, null, 10, '改成 10 分', current_date) on conflict (user_id, media, tmdb, season) do update set party_id = excluded.party_id, media = excluded.media, tmdb = excluded.tmdb, season = excluded.season, title = excluded.title, year = excluded.year, poster = excluded.poster, rating = excluded.rating, review = excluded.review, day = excluded.day returning rating
+     => 10
+b  [應該 ERROR 不能用 upsert 蓋掉別人的] insert into goal_watch_together(party_id, user_id, media, tmdb, title, day) values ('<uuid>', 'USER-a', 'movie', 603, 'hack', current_date) on conflict (user_id, media, tmdb, season) do update set review = excluded.review
+     => ERROR:  permission denied for table goal_watch_together
+b  [應該 （空的，不能改別人的）] update goal_watch_together set review = '亂改' where user_id = 'USER-a' returning review
+     =>
+a  [應該 ERROR 不能換隊] update goal_watch_together set party_id = '<uuid>' where tmdb = 603
+     => ERROR:  new row violates row-level security policy for table "goal_watch_together"
+a  [應該 ERROR 不能換人] update goal_watch_together set user_id = 'USER-b' where tmdb = 603
+     => ERROR:  permission denied for table goal_watch_together
+a  [應該 ERROR 不能改時間] update goal_watch_together set created_at = now() - interval '1 year' where tmdb = 603
+     => ERROR:  permission denied for table goal_watch_together
+b  [應該 （空的，不能刪別人的）] delete from goal_watch_together where user_id = 'USER-a' returning title
+     =>
+a  [應該 絕命毒師 2] delete from goal_watch_together where tmdb = 1396 and season = 2 returning title || ' ' || season
+     => 絕命毒師 2
+--- 片單
+a  [應該 OK] insert into goal_watchlist(party_id, media, tmdb, title, year, poster) values ('<uuid>', 'movie', 27205, '全面啟動', 2010, '/9gk7adHYeDvHkCSEqAvQNLV5Uge.jpg')
+     =>
+b  [應該 ERROR 重複] insert into goal_watchlist(party_id, media, tmdb, title) values ('<uuid>', 'movie', 27205, '全面啟動')
+     => ERROR:  duplicate key value violates unique constraint "goal_watchlist_party_id_media_tmdb_key"
+b  [應該 OK 影集] insert into goal_watchlist(party_id, media, tmdb, title) values ('<uuid>', 'tv', 1399, '冰與火之歌')
+     =>
+a  [應該 ERROR 冒名] insert into goal_watchlist(party_id, added_by, media, tmdb, title) values ('<uuid>', 'USER-b', 'movie', 5, '冒名')
+     => ERROR:  permission denied for table goal_watchlist
+a  [應該 ERROR 別隊] insert into goal_watchlist(party_id, media, tmdb, title) values ('<uuid>', 'movie', 5, '別隊')
+     => ERROR:  new row violates row-level security policy for table "goal_watchlist"
+e  [應該 ERROR 沒隊伍] insert into goal_watchlist(party_id, media, tmdb, title) values ('<uuid>', 'movie', 5, '闖入')
+     => ERROR:  new row violates row-level security policy for table "goal_watchlist"
+a  [應該 ERROR 海報格式] insert into goal_watchlist(party_id, media, tmdb, title, poster) values ('<uuid>', 'movie', 5, 'x', '"><img src=x>')
+     => ERROR:  new row for relation "goal_watchlist" violates check constraint "goal_watchlist_poster_check"
+c  [應該 OK 別隊自己的片單] insert into goal_watchlist(party_id, media, tmdb, title) values ('<uuid>', 'movie', 27205, '全面啟動')
+     =>
+a  [應該 2] select count(*) from goal_watchlist
+     => 2
+b  [應該 2] select count(*) from goal_watchlist
+     => 2
+c  [應該 1] select count(*) from goal_watchlist
+     => 1
+e  [應該 0] select count(*) from goal_watchlist
+     => 0
+-  [應該 ERROR] select count(*) from goal_watchlist
+     => ERROR:  permission denied for table goal_watchlist
+a  [應該 ERROR 不能改] update goal_watchlist set title = '改'
+     => ERROR:  permission denied for table goal_watchlist
+c  [應該 （空的，不能刪別隊的）] delete from goal_watchlist where party_id = '<uuid>' returning title
+     =>
+b  [應該 全面啟動（同隊都可以刪）] delete from goal_watchlist where tmdb = 27205 and party_id = '<uuid>' returning title
+     => 全面啟動
+--- 離開隊伍：收回自己一起看的心得；片單留給還在的人
+b  [應該 小美] delete from goal_party_members where user_id = 'USER-b' returning display_name
+     => 小美
+a  [應該 2（只剩自己的）] select count(*) from goal_watch_together
+     => 2
+a  [應該 2] select count(*) from public.goal_watch_titles()
+     => 2
+a  [應該 1（小美加的片還在）] select count(*) from goal_watchlist
+     => 1
+b  [應該 0] select count(*) from goal_watch_together where user_id <> 'USER-b'
+     => 0
+b  [應該 0] select count(*) from goal_watchlist
+     => 0
+b  [應該 ERROR 已經不在隊上] insert into goal_watch_together(party_id, media, tmdb, title, day) values ('<uuid>', 'movie', 9, '偷塞', current_date)
+     => ERROR:  new row violates row-level security policy for table "goal_watch_together"
+--- 最後一個人離開：隊伍、心得、片單都刪掉
+a  [應該 Wayne] delete from goal_party_members where user_id = 'USER-a' returning display_name
+     => Wayne
+watch_together 剩 0
+watchlist 剩 1（別隊的 1 部）
