@@ -1,0 +1,78 @@
+可以重複執行：OK
+--- 開房
+c  [應該 ERROR not_in_party] select public.goal_focus_open(25, '寫論文')
+     => ERROR:  not_in_party
+a  [應該 ERROR bad_minutes] select public.goal_focus_open(5, '寫論文')
+     => ERROR:  bad_minutes
+a  [應該 ERROR bad_habit] select public.goal_focus_open(25, '   ')
+     => ERROR:  bad_habit
+-  [應該 ERROR] select public.goal_focus_open(25, '寫論文')
+     => ERROR:  permission denied for function goal_focus_open
+room=<uuid>
+b  [應該 ERROR room_busy] select public.goal_focus_open(50, '讀論文')
+     => ERROR:  room_busy
+a  [應該 ERROR] insert into goal_focus_rooms(party_id, minutes) values (public.goal_my_party(), 30)
+     => ERROR:  permission denied for table goal_focus_rooms
+a  [應該 ERROR] update goal_focus_rooms set started_at = now() - interval '1 hour'
+     => ERROR:  permission denied for table goal_focus_rooms
+--- 開始前至少 2 人
+a  [應該 ERROR need_two] select public.goal_focus_start('<uuid>') is not null
+     => ERROR:  need_two
+--- 加入
+e  [應該 ERROR] insert into goal_focus_members(room_id, habit) values ('<uuid>', '闖入')
+     => ERROR:  new row violates row-level security policy for table "goal_focus_members"
+e  [應該 0] select count(*) from goal_focus_rooms
+     => 0
+e  [應該 0] select count(*) from goal_focus_members
+     => 0
+b  [應該 ERROR] insert into goal_focus_members(room_id, user_id, habit) values ('<uuid>', 'USER-c', '代別人加')
+     => ERROR:  permission denied for table goal_focus_members
+b  [應該 OK] insert into goal_focus_members(room_id, habit) values ('<uuid>', '讀論文')
+     =>
+b  [應該 ERROR] insert into goal_focus_members(room_id, habit) values ('<uuid>', '重複加入')
+     => ERROR:  duplicate key value violates unique constraint "goal_focus_members_pkey"
+b  [應該 ERROR] update goal_focus_members set state = 'evil' where user_id = 'USER-b'
+     => ERROR:  new row for relation "goal_focus_members" violates check constraint "goal_focus_members_state_check"
+b  [應該 ERROR] update goal_focus_members set habit = '改名' where user_id = 'USER-b'
+     => ERROR:  permission denied for table goal_focus_members
+b  [應該 UPDATE 0] update goal_focus_members set state = 'aborted' where user_id = 'USER-a'
+     =>
+a  [應該 Wayne 看到 2 人] select count(*) from goal_focus_members
+     => 2
+--- 只有開房的人能開始 / 取消
+b  [應該 ERROR room_closed] select public.goal_focus_start('<uuid>') is not null
+     => ERROR:  room_closed
+b  [應該 ERROR room_closed] select public.goal_focus_cancel('<uuid>')
+     => ERROR:  room_closed
+a  [應該 OK] select public.goal_focus_start('<uuid>') is not null
+     => t
+a  [應該 ERROR room_closed] select public.goal_focus_start('<uuid>') is not null
+     => ERROR:  room_closed
+a  [應該 ERROR room_closed] select public.goal_focus_cancel('<uuid>')
+     => ERROR:  room_closed
+--- 開始之後不能再加入、不能退出；可以改自己的狀態
+c  [應該 ERROR] insert into goal_focus_members(room_id, habit) values ('<uuid>', '遲到')
+     => ERROR:  new row violates row-level security policy for table "goal_focus_members"
+b  [應該 DELETE 0（還在）] delete from goal_focus_members where user_id = 'USER-b'; select count(*) from goal_focus_members
+     => 2
+b  [應該 OK] update goal_focus_members set state = 'running' where user_id = 'USER-b'
+     =>
+b  [應該 running] select state from goal_focus_members where user_id = 'USER-b'
+     => running
+a  [應該 ERROR room_busy] select public.goal_focus_open(25, '寫論文')
+     => ERROR:  room_busy
+--- 結束後可以再開新房；過期的房不能開始
+room2=<uuid>
+a  [應該 OK] insert into goal_focus_members(room_id, habit) values ('<uuid>', '寫論文')
+     =>
+a  [應該 OK（退出）] delete from goal_focus_members where room_id = '<uuid>' and user_id = 'USER-a'
+     =>
+b  [應該 ERROR（人數不夠或過期）] select public.goal_focus_start('<uuid>') is not null
+     => ERROR:  need_two
+a  [應該 ERROR] insert into goal_focus_members(room_id, habit) values ('<uuid>', '寫論文')
+     => ERROR:  new row violates row-level security policy for table "goal_focus_members"
+--- 退出隊伍就看不到房間
+b  [應該 OK] delete from goal_party_members where user_id = 'USER-b'
+     =>
+b  [應該 0] select count(*) from goal_focus_rooms
+     => 0

@@ -1,0 +1,54 @@
+# 每個 PR 自動跑全部的測試。不會連到真的 Supabase，也不需要任何密碼。
+name: 測試
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  web:
+    name: 網頁
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0, persist-credentials: false } # upgrade-test 要拿舊版網頁來比
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - name: 版本號和私人檔案
+        env: { BASE: "${{ github.event.pull_request.base.sha || github.event.before || 'origin/main' }}" }
+        run: node sync/test/release-check.mjs "$BASE"
+      - name: 安裝瀏覽器和中文字型
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y fonts-noto-cjk fonts-noto-color-emoji
+      - name: 網頁測試
+        run: bash sync/test/run-web-tests.sh
+  sql:
+    name: 資料庫權限
+    runs-on: ubuntu-24.04 # 內建 PostgreSQL 16
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: sudo --preserve-env=LANG bash sync/test/run-sql-tests.sh
+  android:
+    name: 原生程式
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21 }
+      - uses: actions/cache@v6
+        with:
+          path: /tmp/goal-android-test/jars
+          key: android-jars-${{ hashFiles('android-app/test/run-inbox-test.sh') }}
+      - run: bash android-app/test/run-inbox-test.sh
