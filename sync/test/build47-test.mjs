@@ -8,7 +8,7 @@ let pass = 0, fail = 0; const ok = (n, c, i = '') => { c ? pass++ : fail++; cons
 const A = '11111111-1111-4111-8111-111111111111', B = '22222222-2222-4222-8222-222222222222', P = '99999999-9999-4999-8999-999999999999', TODAY = '2026-12-28';
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }, T = d => `${d}T12:00:00+08:00`, water = (n, d) => ({ id: 'h' + n, type: 'habit', habit: 'water', ts: T(d), source: 'manual' });
 const sess = { access_token: 'x.' + Buffer.from(JSON.stringify({ sub: A })).toString('base64') + '.x', refresh_token: 'r', expires_at: 4e9, email: 'test@example.com', uid: A };
-const browser = await chromium.launch(), errs = []; let money = {}, badPw = false;
+const browser = await chromium.launch(), errs = []; let money = {}, badPw = false, sent = [];
 async function open({ events = [], login = true, owner = login, hour = 15, w = 390, state = {} } = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: 844 }, hasTouch: true, isMobile: w < 721, serviceWorkers: 'block', reducedMotion: 'reduce', timezoneId: 'Asia/Taipei', locale: 'zh-TW' });
   await ctx.clock.setFixedTime(new Date(`${TODAY}T${hour}:00:00+08:00`));
@@ -16,6 +16,7 @@ async function open({ events = [], login = true, owner = login, hour = 15, w = 3
     if (u.host === 'goal.test') return r.fulfill({ contentType: 'text/html', body: html }); if (!u.host.endsWith('supabase.co')) return r.abort();
     if (m === 'OPTIONS') return r.fulfill({ status: 200, headers: CORS });
     if (t === 'token') return badPw ? json({ error_code: 'invalid_credentials', msg: 'Invalid login credentials' }, 400) : json({ ...sess, expires_in: 3600, user: { id: A, email: sess.email } });
+    if (t === 'goal_events' && m === 'POST') { sent.push(...[q.postDataJSON()].flat().map(x => x.id)); return json(null); }
     if (t === 'goal_parties') return json([{ id: P, name: '我們', invite_code: 'ABCDEFGH', kind: 'couple', since: null }]);
     if (t === 'goal_party_members') return json([{ user_id: A, display_name: '小威', joined_at: '2026-01-01T00:00:00Z' }, { user_id: B, display_name: '小美<i>', joined_at: '2026-01-02T00:00:00Z' }]);
     if (t === 'goal_shared_expenses' && m === 'POST') { for (const x of [q.postDataJSON()].flat()) money[x.entry_id] = x; return json(null); }
@@ -35,6 +36,11 @@ const shown = (p, sel) => p.evaluate(s => { const e = document.querySelector(s);
   await imp({ owner: B, events: [water('other', '2026-12-20')], metaAt: '2026-12-28T14:00:00+08:00', settings: { budget: 777 } });
   ok('別的帳號的備份不會混進來', !await has('hother') && await p.evaluate(() => state.settings.budget) !== 777 && await p.evaluate(() => state.owner) === A); ok('會說明為什麼', (await p.toasts()).includes('另一個帳號'), await p.toasts());
   await imp({ owner: A, events: [water('mine', '2026-12-20')] }); ok('自己的備份照樣合併', await has('hmine')); await imp({ events: [water('old', '2026-12-21')] }); ok('沒有寫帳號的舊備份照樣合併', await has('hold')); await p.context().close(); }
+
+{ console.log('— 沒登入過的裝置匯入備份，再登入'); for (const [who, n] of [[B, '別的帳號'], [A, '同一個帳號']]) { sent = []; const p = await open({ login: false, owner: false }); await p.go('settings');
+    await p.setInputFiles('#importfile', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ version: 1, owner: who, events: [water('bk', '2026-12-20')] })) }); await p.waitForFunction(() => state.events.some(e => e.id === 'hbk')); await p.clear();
+    await p.evaluate(() => cloudLogin('test@example.com', 'x')); await p.idle(); await p.waitForTimeout(300); const r = await p.evaluate(o => ({ owner: state.owner, has: state.events.some(e => e.id === 'hbk'), kept: !!localStorage.getItem('goal.v1@' + o) }), who);
+    if (who === B) ok(`登入${n}：備份的紀錄沒有傳上去，原本的留在這台裝置`, r.owner === A && !r.has && r.kept && !sent.includes('hbk'), [r, sent]); else ok(`登入${n}：紀錄還在，也有傳上去`, r.has && sent.includes('hbk'), [r, sent]); await p.context().close(); } }
 
 { console.log('— 登出時改兩個人的花費'); money = {}; const at = '2026-12-27T12:00:00+08:00', sp = { id: 'e1', type: 'expense', ts: at, day: '2026-12-27', amount: 250, cat: 'food', note: '晚餐', split: { party: P, with: B, by: 'me', total: 500, owed: 250, at } };
   const p = await open({ events: [sp] }), ev = () => p.evaluate(() => state.events.find(e => e.id === 'e1')); await p.waitForFunction(() => !moneyPending()); ok('先確定雲端有這一筆', money.e1?.owed === 250, money);

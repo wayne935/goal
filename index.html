@@ -493,7 +493,7 @@ details.bcat[open] .shelf{display:none}
 .glist .g-done .gst{color:#8fe0cf}.glist .g-aborted .gst{color:#f3b4a5}.glist .g-running .gst{color:var(--brass-hi)}
 .gform{margin-top:10px}
 .gform .chipbtn{cursor:pointer}
-.qextra{margin-top:13px;padding-top:11px;border-top:1px dashed var(--chalk-faint)}
+.qlist.qextra{margin-top:13px;padding-top:11px;border-top:1px dashed var(--chalk-faint)}
 .qtag{display:inline-block;font-size:12px;padding:0 7px;border-radius:99px;background:rgba(214,162,67,.22);color:var(--brass-hi);margin-right:6px;vertical-align:1px}
 @media (max-width:720px){
   .pm{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n c" "w d"}
@@ -507,7 +507,6 @@ details.bcat[open] .shelf{display:none}
 .quests h3{font-size:17px;margin:18px 0 8px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
 .quests h3 .dim{font-size:13.5px;font-weight:400}
 .qlist{list-style:none;margin:0;padding:0;display:grid;gap:9px}
-.qextra{margin-top:9px}
 .qlist li{display:grid;grid-template-columns:26px 1fr;gap:10px;align-items:start;font-size:16px;line-height:1.45}
 .qlist .qc{width:22px;height:22px;border-radius:50%;border:2px solid var(--chalk-faint);display:grid;place-items:center;font-size:13px;font-weight:700;margin-top:1px}
 .qlist li.done .qc{background:var(--brass);border-color:var(--brass);color:#3a2805}
@@ -4404,7 +4403,9 @@ function mergeState(remote) {
   const newer = remoteNewer ? { ...remote, habits: validHabits(remote.habits), rewards: validRewards(remote.rewards), settings: validSettings(remote.settings) } : state;
   const unlocked = validUnlocked(remote.unlocked);
   for (const [k, v] of Object.entries(state.unlocked)) if (!unlocked[k] || tms(v) < tms(unlocked[k])) unlocked[k] = v;
-  state = { ...state, events: [...map.values()], deleted: [...del], unlocked,
+  // 還沒登入的裝置合併了某個帳號的紀錄，就算那個帳號的：之後登入別的帳號時會分開，不會傳上去
+  const own = !state.owner && uuidOk(remote.owner) ? { owner: remote.owner, sync: { lastPull: '', known: {}, metaHash: '' } } : {};
+  state = { ...state, ...own, events: [...map.values()], deleted: [...del], unlocked,
     habits: Array.isArray(newer.habits) && newer.habits.length ? keepHabitExtras(newer.habits, state.habits) : state.habits,
     rewards: Array.isArray(newer.rewards) ? newer.rewards : state.rewards,
     bosses: validBosses(newer.bosses) || state.bosses,
