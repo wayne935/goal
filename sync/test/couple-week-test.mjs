@@ -58,7 +58,7 @@ ok('「今天」頁提醒可以看上週的', (await a.innerText('.notes')).incl
 if (shots) await a.locator('.cwp').screenshot({ path: `${shots}/week1.png` });
 ok('打開就是上一週，數字兩個人合計', t.includes('我們的上一週') && t.includes('12/21 – 12/27') && /分享了 2 篇日記、一起回答了 1 個問題、一起看了 1 部片/.test(t), t);
 ok('日記、問答、片名、兩個人都開心的那天', t.includes('去爬山') && t.includes('A答案') && t.includes('B答案') && t.includes('都看過的片') && t.includes('你們兩個都很開心') && t.includes('一起聊聊'), t);
-ok('不提誰心情不好、誰沒寫，也不分開算', !/😣|😕|沒寫|沒有寫|還沒|比較|\d+ 比 \d+/.test(t), t); ok('只有一個人回答、一個人看過的不出現', !/偷看不到|單獨|只有B|沒揭曉/.test(t)); ok('前隊友和私人紀錄不出現', !t.includes('前隊友') && !SECRET.test(t));
+ok('不提誰心情不好、誰沒寫，也不分開算', !/😣|😕|沒寫|沒有寫|還沒|比較|\d+ 比 \d+|(你(?!們)|小威|小美)[^。：\n]{0,8}\d+ ?[篇個部次則]/.test(t), t); ok('只有一個人回答、一個人看過的不出現', !/偷看不到|單獨|只有B|沒揭曉/.test(t)); ok('前隊友和私人紀錄不出現', !t.includes('前隊友') && !SECRET.test(t));
 ok('別人寫的字沒有變成 HTML', await a.locator('.cwp img, .cwp i').count() === 0); ok('沒有左右溢出', await a.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 ok('看回顧沒有多傳任何東西給隊伍（goal_watch_titles、goal_shared_balance 是讀取）', bodies.length === n0 || bodies.slice(n0).every(x => ['goal_party_days', 'goal_watch_titles', 'goal_shared_balance'].includes(x.t)), bodies.slice(n0).map(x => [x.t, x.m])); ok('傳出去的都沒有私人內容', !bodies.some(x => SECRET.test(decodeURIComponent(x.q) + x.body)));
 ok('對方的內容沒有存進這台裝置', !/B短短的|B答案|B的片評/.test(await a.evaluate(() => JSON.stringify(localStorage))));

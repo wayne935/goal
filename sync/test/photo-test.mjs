@@ -101,8 +101,9 @@ await a2.locator('.jent .phb').first().click(); await a2.waitForFunction(() => /
 console.log('— 離線寫');
 await open(a2); await a2.setInputFiles('#phfile', [gold]); await a2.waitForFunction(() => jw.photos.length === 1 && !ph.busy); await save(a2); const [p3] = await pids(a2);
 ok('只放照片、沒寫字也能存成日記', await a2.evaluate(() => { const e = state.events.at(-1); return e.photos.length === 1 && e.words === 0 && !e.quick; })); ok('離線時先留在手機', files('d').length === 4 && await a2.evaluate(() => phWaiting()) === 1);
-await a2.offline(false); await a2.goto('https://goal.test/'); await a2.idle(); lose = 1; await a2.sync(); await a2.sync(); ok('連上後補傳；回應掉了也不會卡住', files('d').length === 6 && await a2.evaluate(() => phWaiting()) === 0, files('d'));
-await a.sync(); await a.evaluate(() => goTab('journal')); ok('原來那台看得到', await loaded(a, '.jent .phb img', 3));
+/* 打開時就會自己補傳，lose 要先設好，不然會留到後面分享那一步才掉 */ await a2.offline(false); lose = 1; await a2.goto('https://goal.test/'); await a2.idle(); await a2.sync(); await a2.sync(); ok('連上後補傳；回應掉了也不會卡住', lose === 0 && files('d').length === 6 && await a2.evaluate(() => phWaiting()) === 0, files('d'));
+await a.sync(); await a.evaluate(() => { ph.miss.clear(); goTab('journal'); });   // 如果它剛好在照片傳上去之前先同步到日記，會過一陣子才再試：這裡不等
+ok('原來那台看得到', await loaded(a, '.jent .phb img', 3));
 
 console.log('— 分享給另一半');
 const eid = await a.evaluate(p => state.events.find(e => e.photos?.includes(p)).id, p1), b = await device(B);
