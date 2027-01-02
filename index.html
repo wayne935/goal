@@ -361,7 +361,7 @@ details.bcat[open] .shelf{display:none}
 .cel-chest .bx{filter:drop-shadow(0 0 18px var(--tc))}
 .ticket .fdesc{grid-column:1/-1;margin:4px 0 0;font-size:13.5px;line-height:1.45;color:#4f5a55}
 .bundles{margin-bottom:14px}
-.bundles li{grid-template-columns:30px minmax(0,1fr) 30px}
+.log.bundles li{grid-template-columns:30px minmax(0,1fr) 30px}
 /* ---------- 承諾契約 ---------- */
 .contracts{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
 .contract{background:var(--felt-hi);border-radius:12px;padding:12px 14px;border-left:5px solid var(--brass);box-shadow:0 3px 0 var(--felt-deep)}
@@ -507,6 +507,7 @@ details.bcat[open] .shelf{display:none}
 .quests h3{font-size:17px;margin:18px 0 8px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
 .quests h3 .dim{font-size:13.5px;font-weight:400}
 .qlist{list-style:none;margin:0;padding:0;display:grid;gap:9px}
+.qextra{margin-top:9px}
 .qlist li{display:grid;grid-template-columns:26px 1fr;gap:10px;align-items:start;font-size:16px;line-height:1.45}
 .qlist .qc{width:22px;height:22px;border-radius:50%;border:2px solid var(--chalk-faint);display:grid;place-items:center;font-size:13px;font-weight:700;margin-top:1px}
 .qlist li.done .qc{background:var(--brass);border-color:var(--brass);color:#3a2805}
@@ -1212,7 +1213,7 @@ if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw
    ========================================================= */
 /* 版本號：每次修改這個檔案都要 +1，並同步更新 version.json 的 build。
    Android App 會比對這個數字，有新版就自動下載。 */
-const APP_BUILD = 46;
+const APP_BUILD = 47;
 const LS_KEY = 'goal.v1';
 const TAB_KEY = 'goal.tab';
 /* 手機底部只放 5 個分頁：日記、影劇、徽章牆、紀錄、設定收進「我的」，頁面上方有子分頁 */
@@ -2931,7 +2932,7 @@ function viewToday(S) {
   const nudgeNote = nz.length ? `<div class="note"><span>👉 ${esc(nudgeNames(nz))} ${nz.every(n => n.day === tk) ? '戳了你一下：今天還沒有紀錄喔，做一件小事就好' : `前幾天戳了你${nz.length > 1 ? ` ${nz.length} 下` : '一下'}：不用補，今天做一件小事就好`}。</span></div>` : '';
   const boostMin = Math.ceil((S.boostUntil - Date.now()) / 60e3);
   const boostNote = boostMin > 0 ? `<div class="note"><span>⚡ 隊友送的雙倍 XP 還有 <b class="num">${boostMin}</b> 分鐘：打卡、${code ? '解題' : '日記'}、鎖機專注的 XP ×2。</span></div>` : '';
-  const notes = [...coupleNotes(tk), ...watchNotes(tk), boostNote, ...(welcome ? [welcome] : [nudgeNote, cbNote]), notifyNote(), chestNote, welcome ? '' : plainNote(), reviewPanel(S, tk), welcome ? '' : contractNudge(S, tk), linkTip].filter(() => !intro).filter(x => x.startsWith('<div class="note')).join('');
+  const notes = [...coupleNotes(tk), ...watchNotes(tk), boostNote, ...(welcome ? [welcome] : [nudgeNote, cbNote]), notifyNote(), chestNote, welcome ? '' : plainNote(), welcome ? '' : reviewPanel(S, tk), welcome ? '' : contractNudge(S, tk), linkTip].filter(() => !intro).filter(x => x.startsWith('<div class="note')).join('');
   const review = guard.review ? reviewPanel(S, tk) : '';
   const ci = contractInfo(S, tk), contract = contractPanel(S, tk);
   const focusLive = IS_NATIVE && !!guard.status?.session, focus = focusPanel(S, tk);
@@ -3779,7 +3780,7 @@ function recapPanel(S) {
     ${o.active ? `<div class="stats rstats">${stat(fmt(o.xp), 'XP')}${stat(o.active, '有紀錄的天數')}${stat(o.bestRun, '最長連續')}${o.plain ? stat(o.journal, '寫的日記') : stat(o.newLc, '新解的題')}${stat(o.quests, '任務全清的天')}${stat(o.badges.length, '新徽章')}</div>
     ${tot ? `<div class="wbar">${used.map(([c, m]) => `<i style="width:${o.catXp[c] / tot * 100}%;background:${m.color}" title="${m.name}"></i>`).join('')}</div>` : ''}
     <p class="hint" style="margin:10px 0 0">${o.topHabit?.h ? `最常做：${esc(o.topHabit.h.icon)} ${esc(o.topHabit.h.name)} ${o.topHabit.n} 次。` : ''}${o.journal ? `寫了 ${o.journal} 篇日記${o.mood ? `，最常的心情是 ${MOODS[o.mood][0]}` : ''}。` : ''}${o.watch ? `看了 ${o.watch} 部片。` : ''}${o.spendDays ? `記了 ${o.spendDays} 天帳，花了 NT$${fmt(o.spent)}。` : ''}${o.badges.length ? `拿到 ${o.badges.slice(0, 6).map(a => esc(a.icon)).join('')}${o.badges.length > 6 ? '…' : ''}` : ''}</p>
-    <div class="btns" style="margin-top:12px"><button class="btn btn-brass" data-act="recapimg">做成圖片</button></div>` : '<p class="empty">這個月還沒有紀錄。月底可以把回顧做成一張圖。</p>'}</section>`;
+    <div class="btns" style="margin-top:12px"><button class="btn btn-brass" data-act="recapimg">做成圖片</button></div>` : `<p class="empty">${recapOffset ? '上個月沒有紀錄。' : '這個月還沒有紀錄。月底可以把回顧做成一張圖。'}</p>`}</section>`;
 }
 async function recapImage() {
   const S = compute(), o = monthRecap(S, monthKey(recapOffset)), W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
@@ -4679,12 +4680,15 @@ function jwClose() {
   clearTimeout(jDraftT); jw.photos = []; document.querySelector('.jwv')?.remove(); document.body.classList.remove('jw-open');
 }
 function jwAddTag(inp) {
-  const t = cleanTag(inp.value); inp.value = ''; if (!t) return;
+  const t = cleanTag(inp.value); if (!t) { inp.value = ''; return; }
   const box = inp.closest('fieldset'), ex = [...box.querySelectorAll('input[name="tags"]')].find(x => x.value === t);
-  if (ex) { ex.checked = true; return; }
+  if (ex?.checked) { inp.value = ''; return; }
+  if (box.querySelectorAll('[name="tags"]:checked').length >= JOURNAL.tags) { toast(`標籤最多 ${JOURNAL.tags} 個。`); return; }   // 字留著，拿掉一個就能再加
+  inp.value = ''; if (ex) { ex.checked = true; jwInput(); return; }
   inp.insertAdjacentHTML('beforebegin', `<label><input type="checkbox" name="tags" value="${esc(t)}" checked><span>${esc(t)}</span></label>`); jwInput();
 }
 async function jSave(f) {
+  const nt = f.querySelector('[name="newtag"]'); if (nt?.value.trim()) { const l = nt.value.split(/[\s,，、]+/); while (l.length) { nt.value = l[0]; jwAddTag(nt); if (nt.value) { nt.value = l.join(' '); return; } l.shift(); } }   // 打了還沒按 Enter 的標籤
   const d = jFormData(f);
   if (ph.busy) { toast('照片還在處理，等一下再存。'); return; }
   if (!d.body && !d.title && !d.photos.length) {   // 沒寫字也沒照片：只存心情和標籤
@@ -5473,7 +5477,7 @@ const spends = () => state.events.filter(e => e.type === 'expense').sort((a, b) 
 const parseAmount = v => { const t = String(v ?? '').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/NT\$|[\s,，$]/gi, ''); return /^\d{1,8}$/.test(t) && Number(t) > 0 && Number(t) <= EXPENSE.max ? Number(t) : 0; };
 function spOpen(o = {}) {
   const old = o.id ? state.events.find(e => e.id === o.id && e.type === 'expense') : null; if (o.id && !old) return;
-  const tk = todayKey(), day = old ? old.day : dayOk(o.day) && o.day <= tk ? o.day : tk, none = !state.events.some(e => e.type === 'expense' && e.day === day);
+  const tk = todayKey(), day = old ? old.day : dayOk(o.day) && o.day <= tk ? o.day : tk;
   sp.id = old ? old.id : null;
   const can = canSplit() && !(old && old.src), pn = esc(partner()?.name || '另一半'), was = can && old && splitLive(old) ? old.split : null, how = was ? was.owed === 0 ? 'treat' : was.owed === Math.floor(was.total / 2) ? 'half' : 'own' : 'half', val = was ? was.total : old ? old.amount : 0;
   const seg = (name, on, items) => `<div class="seg zh" role="radiogroup">${items.map(([v, n]) => `<label style="--dc:var(--rose)"><input type="radio" name="${name}" value="${v}" ${on === v ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div>`;
@@ -5488,7 +5492,7 @@ function spOpen(o = {}) {
     <div class="spl" hidden>${seg('by', was ? was.by : 'me', [['me', '我付的'], ['them', `${pn}付的`]])}${seg('how', how, [['half', '各半'], ['treat', '請客'], ['own', '自己填']])}
       <label class="field spown" hidden>我分攤多少（NT$）<input class="in num" name="mine" inputmode="numeric" maxlength="11" value="${how === 'own' ? splitMine(was) : ''}"></label><p class="hint" id="spprev" role="status"></p></div>` : ''}
     <div class="spcats" role="group" aria-label="分類，點了就存檔">${Object.entries(ECATS).map(([k, [i, n]]) => `<button type="submit" name="cat" value="${k}" ${old && old.cat === k ? 'class="on" aria-current="true"' : ''}><span aria-hidden="true">${i}</span>${n}</button>`).join('')}</div>
-    <div class="jwf"><span>${old ? '改好後點一個分類就存檔' : '打金額，點分類就存好了'}</span>${!old && none ? '<button type="submit" class="mini" name="cat" value="none">🍃 這天沒花錢</button>' : ''}</div></form>`;
+    <div class="jwf"><span>${old ? '改好後點一個分類就存檔' : '打金額，點分類就存好了'}</span>${!old ? '<button type="submit" class="mini" name="cat" value="none" hidden>🍃 這天沒花錢</button>' : ''}</div></form>`;
   const a = ov.querySelector('[name="amount"]'); a.focus(); a.select(); spPrev();
 }
 function spSave(f, btn) {
@@ -5497,7 +5501,8 @@ function spSave(f, btn) {
   if (!zero && !total) { toast(`金額要是 1 到 ${fmt(EXPENSE.max)} 的整數。`); f.querySelector('[name="amount"]').focus(); return; }
   if (X && X.err) { toast(X.err); f.querySelector('[name="mine"]').focus(); return; }
   if (!zero && !cat) { toast('再點一個分類就存好了。'); return; }
-  const split = X ? { party: party.info.id, with: partner().uid, by: X.by, total: X.total, owed: X.owed, at: old && splitLive(old) ? old.split.at : nowISO() } : null, amount = X ? X.mine : total;
+  const held = !X && !zero && splitHeld(old); if (held && total !== old.amount) { toast('這筆是兩個人的花費，登入並讀到隊伍之後才能改金額。'); f.querySelector('[name="amount"]').focus(); return; }
+  const split = held ? old.split : X ? { party: party.info.id, with: partner().uid, by: X.by, total: X.total, owed: X.owed, at: old && splitLive(old) ? old.split.at : nowISO() } : null, amount = X ? X.mine : total;
   if (zero && state.events.some(e => e.type === 'expense' && e.day === day)) { toast('那天已經有記帳了。'); return; }
   const id = old ? old.id : uid('e'), ev = { id, type: 'expense', ts: old ? old.ts : nowISO(), day, amount, ...(zero ? {} : { cat }), ...(note ? { note } : {}), ...(split ? { split } : {}), ...(old && old.src ? { src: old.src } : {}), ...(old ? { editedAt: nowISO() } : {}) };
   if (!validEvent(ev)) { toast('資料格式不對，沒有存。'); return; }
@@ -5516,7 +5521,7 @@ function spCalc(f) {
   return { total, by, owed, err, mine: by === 'me' ? total - owed : owed };
 }
 function spPrev() {
-  const f = $('#spform'), box = f?.querySelector('.spl'); if (!box) return;
+  const f = $('#spform'), none = f?.querySelector('[value="none"]'), box = f?.querySelector('.spl'); if (none) none.hidden = state.events.some(e => e.type === 'expense' && e.day === f.elements.day.value); if (!box) return;
   box.hidden = !f.querySelector('[name="split"]').checked; box.querySelector('.spown').hidden = f.querySelector('[name="how"]:checked')?.value !== 'own'; if (box.hidden) return;
   const x = spCalc(f), pn = partner()?.name || '另一半', m = n => `NT$${fmt(n)}`;
   $('#spprev').textContent = !x.total ? '上面打兩個人一共花了多少，這裡會算好。' : x.err || `${x.owed ? x.by === 'me' ? `${pn}欠你 ${m(x.owed)}` : `你欠${pn} ${m(x.owed)}` : x.by === 'me' ? `你請客，${pn}不用還` : `${pn}請客，你不用還`}。你的記帳會記自己的 ${m(x.mine)}。`;
@@ -5571,6 +5576,8 @@ const mn = { more: MONEY.more, ask: null, busy: false };   // ask：按了結清
 const canSplit = () => isCouple() && party.v6 && !!partner();
 const splitLive = e => !!e.split && !!party.info && e.split.party === party.info.id && e.split.with === partner()?.uid;   // 換了隊伍或另一半，以前的就只是自己的記帳
 const moneySince = () => Math.max(0, ...party.members.map(m => tms(m.joined) || 0));   // 有人退出再加入：之前的不算（雲端也用同一條規則）
+// 登出、還沒讀到隊伍時，不知道這筆還算不算兩個人的：先留著 split，不然再登入時會把另一半那邊的帳收回
+const splitHeld = e => !!e?.split && !canSplit() && party.status !== 'none' && !(party.info && (!isCouple() || !splitLive(e)));
 const MONEY_LS = () => `goal.moneySent@${myUid()}`, MONEY_SEEN = () => `goal.moneySeen@${myUid()}`;
 function moneyWant() {   // 應該在雲端的明細
   const me = myUid(), o = new Map(); if (!canSplit() || state.owner !== me) return o;
@@ -5997,7 +6004,7 @@ function bindAccount(uid, email, mode, prevEmail) {
 async function cloudLogin(email, password) {
   cloud.status = 'syncing'; cloud.error = ''; renderCloud();
   try {
-    const prevEmail = lastEmail(), s = await sbAuth('password', { email, password });
+    cloud.tried = email; const prevEmail = lastEmail(), s = await sbAuth('password', { email, password }); cloud.tried = '';
     saveSession(s);
     try { localStorage.setItem('goal.email', email); } catch (e) { /* ignore */ }
     const b = bindAccount(sessionUid(s), s.email || email, 'login', prevEmail);
@@ -6023,7 +6030,7 @@ function cloudBoxHTML() {
   if (!cloud.session) {
     return `<p class="hint">登入後，手機和電腦會自動同步紀錄，換手機也不會不見。帳號由管理 Goal 的人幫你開，還沒有的話跟對方要一組；不登入也能用，紀錄只存在這台裝置。</p>
       <form id="cloudform" autocomplete="on"><div class="row">
-        <label class="field grow">Email<input class="in" name="email" type="email" autocomplete="username" value="${esc(lastEmail())}" required></label>
+        <label class="field grow">Email<input class="in" name="email" type="email" autocomplete="username" value="${esc(cloud.tried || lastEmail())}" required></label>
         <label class="field grow">密碼<input class="in" name="password" type="password" autocomplete="current-password" required></label>
         <button class="btn btn-brass" type="submit">登入</button></div></form>
       ${cloud.error ? `<ul class="errlist"><li>${esc(cloud.error)}</li></ul>` : ''}`;
@@ -6785,7 +6792,7 @@ function reviewPanel(S, tk) {
   }).join('');
   const rew = state.rewards.map(r => `<button class="rvh" data-act="rvredeem" data-id="${esc(r.id)}"><span aria-hidden="true">${esc(r.icon)}</span> ${esc(r.name)} <small class="num">−${fmt(r.cost)}</small></button>`).join('');
   return `<section class="panel review" id="review"><h2>📝 今日回顧</h2>
-    <div class="seg" role="radiogroup" aria-label="哪一天">${['今天', '昨天'].map((n, i) => `<label><input type="radio" name="rvday" value="${i}" ${guard.reviewDay === i ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div>
+    <div class="seg zh" role="radiogroup" aria-label="哪一天">${['今天', '昨天'].map((n, i) => `<label style="--dc:var(--chalk)"><input type="radio" name="rvday" value="${i}" ${guard.reviewDay === i ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div>
     <h3>做了但忘記記的事</h3><p class="hint">點一下補登一次（記在${guard.reviewDay ? '昨天晚上' : '現在'}）。</p><div class="rvgrid">${hab}</div>
     <h3>已經享受、還沒兌換的獎勵</h3><p class="hint">先享受後付款也可以：代幣不夠會變成負的，之後賺回來。</p><div class="rvgrid">${rew}</div>
     <div class="btns" style="margin-top:16px"><button class="btn btn-brass" data-act="rvdone">回顧完成（+${FOCUS.reviewBonus.coins} 代幣）</button><button class="btn btn-ghost" data-act="rvclose">先關掉</button></div></section>`;
@@ -7253,7 +7260,8 @@ document.addEventListener('change', e => {
   if (t.id === 'importfile' && t.files[0]) {
     t.files[0].text().then(txt => {
       try { const data = extractJSON(txt);
-        if (data && Array.isArray(data.events) && data.version) { mergeState(data); save(); checkUnlocks(); render(); toast('已合併備份'); }
+        if (data && Array.isArray(data.events) && data.version && data.owner && state.owner && data.owner !== state.owner) toast('這份備份是另一個帳號的，沒有匯入。要用的話，先登入那個帳號再匯入。');
+        else if (data && Array.isArray(data.events) && data.version) { mergeState(data); save(); checkUnlocks(); render(); toast('已合併備份'); }
         else { const res = ingest(data, 'file'); save(); announceImport(res, '檔案'); checkUnlocks(); render(); }
       } catch (err) { toast('無法匯入：' + esc(err.message)); }
     });
@@ -7265,7 +7273,7 @@ document.addEventListener('change', e => {
   else if (t.id === 'sound') { state.settings.sound = t.checked; touchMeta(); save(); }
   else if (t.id === 'birthday') {
     const v = t.value.trim().replace(/[/.]/g, '-').replace(/^(\d)-/, '0$1-').replace(/-(\d)$/, '-0$1');
-    if (v && !validMMDD(v)) { toast('生日請寫成「月-日」，例如 03-14'); t.value = state.settings.birthday || ''; return; }
+    if (v && (!validMMDD(v) || new Date(2024, v.slice(0, 2) - 1, v.slice(3)).getDate() !== Number(v.slice(3)))) { toast('生日請寫成「月-日」，例如 03-14'); t.value = state.settings.birthday || ''; return; }
     state.settings.birthday = v; t.value = v; touchMeta(); save();
   }
   else if (t.id === 'partyShare') {
@@ -7293,11 +7301,13 @@ document.addEventListener('change', e => {
   else if (t.dataset.wh !== undefined) { const ids = [...widgetHabitIds()]; while (ids.length < 3) ids.push(DEFAULT_WIDGET_HABITS[ids.length]); ids[Number(t.dataset.wh)] = t.value; state.settings.widgetHabits = ids; touchMeta(); save(); render(); }
   else if (t.dataset.f) {
     const row = t.closest('.hab-row'), h = state.habits[Number(row.dataset.i)]; if (!h) return;
-    const f = t.dataset.f;
+    const f = t.dataset.f, n = ['xp', 'coins', 'dailyMax'].includes(f);
+    if (f === 'name' && !t.value.trim()) { toast('習慣的名稱不能空白。'); t.value = h.name; return; }
+    if (n && (t.value.trim() === '' || !(Number(t.value) >= (f === 'dailyMax' ? 1 : 0)))) { toast(f === 'dailyMax' ? '一天最多幾次要是 1 以上的數字。' : '請填 0 以上的數字。'); t.value = h[f]; return; }
     const v = ['xp', 'coins', 'dailyMax'].includes(f) ? num(t.value, f === 'dailyMax' ? 1 : 0, f === 'dailyMax' ? 100 : 1000, f === 'dailyMax' ? 1 : 0)
-      : f === 'unitMin' ? clamp(Math.round(Number(t.value) || 25), 5, 240) : f === 'log' ? (LOG_MODES.some(([k]) => k === t.value) ? t.value : 'manual') : t.value;
+      : f === 'unitMin' ? clamp(Math.round(Number(t.value) || 25), 5, 240) : f === 'log' ? (LOG_MODES.some(([k]) => k === t.value) ? t.value : 'manual') : f === 'name' ? t.value.trim() : t.value;
     if (['xp', 'coins', 'dailyMax', 'cat'].includes(f) && v !== h[f]) keepHabitWas(h);
-    h[f] = v; touchMeta();
+    h[f] = v; if (n) t.value = v; touchMeta();
     save(); if (f === 'log') render(); else renderHeader(compute());
   }
 });
@@ -7329,7 +7339,7 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
-  if (t.closest && t.closest('#jwform')) { jwInput(); return; }
+  if (t.closest && t.closest('#jwform')) { if (t.name === 'tags' && t.checked && t.form.querySelectorAll('[name="tags"]:checked').length > JOURNAL.tags) { t.checked = false; toast(`標籤最多 ${JOURNAL.tags} 個。`); } jwInput(); return; }
   if (t.closest && t.closest('#wwform')) { wwStars(); wwCount(); return; }
   if (t.classList.contains('pnote')) setProblem(t.dataset.slug, { note: t.value });
   else if (t.id === 'pdiff') { pf.diff = t.value; render(); }
@@ -7380,7 +7390,7 @@ function reveal() {
   checkAppUpdate(false);
 })();
 setInterval(() => { if (tab === 'today' && !document.hidden) renderHeader(compute()); }, 60000);
-setInterval(() => { if (tab === 'today' && !document.hidden && !guard.review && reviewDue(todayKey()) && !$('.notes [data-act="rvopen"]')) render(); }, 5 * 60000);
+setInterval(() => { if (tab === 'today' && !document.hidden && !guard.review && reviewDue(todayKey()) && !$('.notes [data-act="rvopen"]')) render(QUIET); }, 5 * 60000);
 window.__goal = { get state() { return state; }, compute, chestRoll, celebrations, ingest, extractJSON, render, checkUnlocks, partyApi, tmdbApi, party, syncParty, partyBoss, guard, addEvent, validEvent, focusPenalty, G,
   celebrate: c => { celebrations.push(c); if ($('#overlay').hidden) showNextCelebration(); } };
 </script>
