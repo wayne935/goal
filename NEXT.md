@@ -1,6 +1,6 @@
 # 接下來要實作的事
 
-> 更新：2026-12-29　｜　目前網頁 build 46，原生 NATIVE_VERSION 7（`version.json` 的 minNative 刻意維持 6，見下面 NATIVE_VERSION 7 那一條）
+> 更新：2027-01-02　｜　目前網頁 build 47，原生 NATIVE_VERSION 7（`version.json` 的 minNative 刻意維持 6，見下面 NATIVE_VERSION 7 那一條）
 > 先讀 `CLAUDE.md`（架構、發佈規則、測試方法）。設計理由與研究依據在 `PLAN.md` 第 8 節。
 
 ## 目前狀態

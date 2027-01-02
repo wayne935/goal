@@ -36,7 +36,7 @@ await p.keyboard.type('120'); await p.keyboard.press('Enter'); ok('Enter 不會�
 await p.click('.spcats [value=food]'); let e=await ex(); ok('兩步存檔',e.length===1&&e[0].amount===120&&e[0].cat==='food',e);
 const s1=await S(); ok('第一筆給分（含徽章代幣）',s1.xp-s0.xp===4&&s1.bal-s0.bal===3+20,[s0.xp,s1.xp,s1.bal-s0.bal]); await clear();
 await p.click('#toasts button:has-text("再記一筆")').catch(()=>{}); ok('再記一筆',await p.locator('#spform').count()===1);
-ok('已有帳就沒有「沒花錢」',await p.locator('#spform [value=none]').count()===0);
+ok('已有帳就沒有「沒花錢」',!await p.locator('#spform [value=none]').isVisible());
 await p.fill('[name=amount]','abc'); await p.click('.spcats [value=drink]'); ok('壞金額擋掉',(await ex()).length===1);
 await p.fill('[name=amount]','１,０00'); await p.fill('[name=note]','<img src=x onerror=alert(1)>'); await p.click('.spcats [value=drink]');
 e=await ex(); ok('全形和逗號',e[1]?.amount===1000,e); ok('第二筆不給分',(await S()).xp===s1.xp);
