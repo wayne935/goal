@@ -18,6 +18,7 @@
 - **推到 main = 立刻上線**：Pages 一兩分鐘內更新，手機 App 下次開啟就會下載。開發請在分支上做，測過再合併到 main。
 - 版本號（`APP_BUILD`、`version.json`、`NATIVE_VERSION`）和 `ROADMAP.md` 的執行紀錄（日期 + build + 一句話）：`node sync/test/release-check.mjs` 會說哪裡沒改到。`ROADMAP.md` 的狀態也要更新。`android-app/www/` 是建置時才複製的，不用手動同步。
 - 只改網頁時不用重新建置 App。改了 `android-app/` 的原生程式（Java、小工具 XML）時，要告訴使用者執行 `build-android.bat` 重新建置、重新安裝。`version.json` 的 `minNative` 是「網頁最低要哪一版原生程式」：新網頁在舊 App 上還能用就不要改，改了的話還沒重新安裝的手機會收不到更新。
+- 改了使用者看得到或用得到的東西，要由沒寫這段程式的 agent 實際操作過、附截圖才算完成：照 `.claude/skills/verify-goal/SKILL.md` 做。新的按鈕、表單、選項要寫進 `verify/features.md`（`node sync/test/verify-list-test.mjs` 會檢查）。
 
 ## 架構（全部在單一 `index.html`）
 - **Event sourcing**：`state.events` 是唯一的真相，XP、代幣、徽章進度、Boss 血量、任務和目標的獎勵全部由 `compute()` 推算；刪除事件後數字會自動回推。新功能也要這樣做，不要另外存計算結果。
